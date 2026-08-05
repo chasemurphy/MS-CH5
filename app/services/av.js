@@ -68,7 +68,7 @@
     var page = document.getElementById('page-av');
     if (!page || !page.classList.contains('active')) return;
     var titleEl = document.getElementById('header-title');
-    if (titleEl) titleEl.textContent = currentRoomName ? currentRoomName + ' AV' : 'AV';
+    if (titleEl) titleEl.textContent = currentRoomName ? currentRoomName + ' TV' : 'TV';
     var srcLabel = document.getElementById('av-source-toggle-label');
     if (srcLabel) srcLabel.textContent = currentSourceName || 'Sources';
     updateRoomPill();
@@ -92,7 +92,7 @@
   /* Exposed so navigation.js can refresh the AV title on page switch */
   window._avGetTitle = function () {
     updateAVHeader();
-    return currentRoomName ? currentRoomName + ' AV' : 'AV';
+    return currentRoomName ? currentRoomName + ' TV' : 'TV';
   };
 
   /* ---- Drawers ---- */
