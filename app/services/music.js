@@ -338,8 +338,9 @@
   /* ---- Power off feedback ---- */
   function initPower() {
     CrComLib.subscribeState('b', '400', function (val) {
-      var btn = document.getElementById('music-power-btn');
-      if (btn) btn.classList.toggle('off', val === true || val === 'true');
+      var on = (val === true || val === 'true');
+      var btns = document.querySelectorAll('#page-music .music-power-btn');
+      for (var i = 0; i < btns.length; i++) btns[i].classList.toggle('off', on);
     });
   }
 

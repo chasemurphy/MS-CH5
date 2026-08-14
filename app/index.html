@@ -285,7 +285,13 @@
           </div>
 
           <!-- Sources grid -->
-          <div class="music-sources-label">Sources</div>
+          <div class="music-sources-label">
+            <span>Sources</span>
+            <!-- Phone-only Power Off; TSW uses the one in the right vol panel -->
+            <button id="music-power-btn-phone" class="music-power-btn music-power-compact" data-click="400" title="Power Off">
+              <i class="fas fa-power-off"></i><span>Power Off</span>
+            </button>
+          </div>
           <div class="music-sources-grid" id="music-source-list">
             <div class="music-source-btn" data-click="401" data-label="451" data-show="1701"><span class="music-source-dot"></span><span class="music-source-name"></span></div>
             <div class="music-source-btn" data-click="402" data-label="452" data-show="1702"><span class="music-source-dot"></span><span class="music-source-name"></span></div>

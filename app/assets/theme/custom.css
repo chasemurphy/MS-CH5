@@ -2315,6 +2315,10 @@ html[data-theme="dark"] .room-pill {
 
 /* --- Sources --- */
 .music-sources-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
   font-size: 10px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -2482,6 +2486,24 @@ html[data-theme="dark"] .room-pill {
   border-color: var(--accent);
   color: var(--accent);
 }
+/* Compact variant: sits in the Sources header row on phone (hidden on TSW) */
+.music-power-compact {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 16px;
+  gap: 6px;
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  flex-shrink: 0;
+  white-space: nowrap;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.music-power-compact > i { font-size: 0.8rem; }
+.music-power-compact:active { background: var(--surface-pressed); }
 .music-vol-divider { height: 1px; background: var(--border-accent); }
 
 /* --- Bottom pills hidden globally (Now Playing tap opens Media; zones via drawer) --- */
@@ -2643,6 +2665,7 @@ html[data-theme="dark"] .music-room-pill { background: #0C0B0A; }
   .music-transport-btn { width: 52px; height: 52px; font-size: 1.05rem; }
   .music-transport-grp { gap: 12px; }
   .music-vol-micro-grp { display: none; }   /* TSW uses right vol panel */
+  .music-power-compact { display: none; }   /* TSW uses right vol panel */
 
   .music-sources-grid {
     grid-template-columns: repeat(2, 1fr);
