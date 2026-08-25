@@ -33,6 +33,9 @@
       <i class="fas fa-volume-up" id="music-vol-pill-icon"></i>
       <span id="music-vol-pill-pct">—</span>
     </button>
+    <button id="music-gvol-btn" class="gvol-btn hidden" type="button" aria-label="All Zone Volume">
+      <i class="fas fa-volume-up"></i>
+    </button>
     <ch5-button id="btn-setup"
       label=""
       sendEventOnClick="Csig.Enter_Setup"
@@ -200,6 +203,375 @@
         <div class="av-vol-drawer-track">
           <div id="music-vol-drawer-fill" class="av-vol-drawer-fill"></div>
         </div>
+      </div>
+
+
+      <!-- ===== Global Volume Rail =====
+           Lists every zone SIMPL reports on (d581–d612) with its own level.
+           Master is panel-side only: it owns no join, reads a401–a432 and
+           writes the relative result back out on a451–a482.
+             Per-zone level fb   a401–a432
+             Per-zone level set  a451–a482
+             Per-zone mute       d541–d572  (toggle + feedback)
+             All zones off       d619
+           Open/close is pure JS — no join.
+      -->
+      <div id="music-gvol-overlay" class="gvol-overlay"></div>
+      <div id="music-gvol-rail" class="gvol-rail">
+
+        <div class="gvol-head">
+          <div class="gvol-head-text">
+            <div class="gvol-title">Playing In</div>
+            <div class="gvol-count" id="music-gvol-count">No zones on</div>
+          </div>
+          <button id="music-gvol-close" class="gvol-close" type="button" aria-label="Close">
+            <i class="fas fa-times"></i>
+          </button>
+        </div>
+
+        <div class="gvol-master" id="music-gvol-master">
+          <div class="gvol-row-head">
+            <span class="gvol-row-name">All Zones</span>
+            <span class="gvol-row-pct" id="music-gvol-master-pct">0%</span>
+          </div>
+          <input id="music-gvol-master-slider" class="gvol-master-slider" type="range"
+                 min="0" max="100" value="0" aria-label="All zones volume">
+        </div>
+
+        <div class="gvol-empty" id="music-gvol-empty">
+          <i class="fas fa-volume-off"></i>
+          <span>Nothing is playing</span>
+        </div>
+
+        <div class="gvol-list" id="music-gvol-list">
+          <div class="gvol-row" data-on="581" data-label="401" data-source="341" data-vol="401" data-set="451">
+            <div class="gvol-row-head">
+              <span class="gvol-row-id"><span class="gvol-row-name"></span><span class="gvol-row-src"></span></span>
+              <span class="gvol-row-pct">0%</span>
+            </div>
+            <div class="gvol-row-ctl">
+              <ch5-slider class="gvol-slider" receiveStateValue="401" sendEventOnChange="451" handleShape="circle" size="regular"></ch5-slider>
+              <ch5-button class="gvol-mute" iconClass="fas fa-volume-mute" sendEventOnClick="541" receiveStateSelected="541" type="default" shape="circle" size="regular"></ch5-button>
+            </div>
+          </div>
+          <div class="gvol-row" data-on="582" data-label="402" data-source="342" data-vol="402" data-set="452">
+            <div class="gvol-row-head">
+              <span class="gvol-row-id"><span class="gvol-row-name"></span><span class="gvol-row-src"></span></span>
+              <span class="gvol-row-pct">0%</span>
+            </div>
+            <div class="gvol-row-ctl">
+              <ch5-slider class="gvol-slider" receiveStateValue="402" sendEventOnChange="452" handleShape="circle" size="regular"></ch5-slider>
+              <ch5-button class="gvol-mute" iconClass="fas fa-volume-mute" sendEventOnClick="542" receiveStateSelected="542" type="default" shape="circle" size="regular"></ch5-button>
+            </div>
+          </div>
+          <div class="gvol-row" data-on="583" data-label="403" data-source="343" data-vol="403" data-set="453">
+            <div class="gvol-row-head">
+              <span class="gvol-row-id"><span class="gvol-row-name"></span><span class="gvol-row-src"></span></span>
+              <span class="gvol-row-pct">0%</span>
+            </div>
+            <div class="gvol-row-ctl">
+              <ch5-slider class="gvol-slider" receiveStateValue="403" sendEventOnChange="453" handleShape="circle" size="regular"></ch5-slider>
+              <ch5-button class="gvol-mute" iconClass="fas fa-volume-mute" sendEventOnClick="543" receiveStateSelected="543" type="default" shape="circle" size="regular"></ch5-button>
+            </div>
+          </div>
+          <div class="gvol-row" data-on="584" data-label="404" data-source="344" data-vol="404" data-set="454">
+            <div class="gvol-row-head">
+              <span class="gvol-row-id"><span class="gvol-row-name"></span><span class="gvol-row-src"></span></span>
+              <span class="gvol-row-pct">0%</span>
+            </div>
+            <div class="gvol-row-ctl">
+              <ch5-slider class="gvol-slider" receiveStateValue="404" sendEventOnChange="454" handleShape="circle" size="regular"></ch5-slider>
+              <ch5-button class="gvol-mute" iconClass="fas fa-volume-mute" sendEventOnClick="544" receiveStateSelected="544" type="default" shape="circle" size="regular"></ch5-button>
+            </div>
+          </div>
+          <div class="gvol-row" data-on="585" data-label="405" data-source="345" data-vol="405" data-set="455">
+            <div class="gvol-row-head">
+              <span class="gvol-row-id"><span class="gvol-row-name"></span><span class="gvol-row-src"></span></span>
+              <span class="gvol-row-pct">0%</span>
+            </div>
+            <div class="gvol-row-ctl">
+              <ch5-slider class="gvol-slider" receiveStateValue="405" sendEventOnChange="455" handleShape="circle" size="regular"></ch5-slider>
+              <ch5-button class="gvol-mute" iconClass="fas fa-volume-mute" sendEventOnClick="545" receiveStateSelected="545" type="default" shape="circle" size="regular"></ch5-button>
+            </div>
+          </div>
+          <div class="gvol-row" data-on="586" data-label="406" data-source="346" data-vol="406" data-set="456">
+            <div class="gvol-row-head">
+              <span class="gvol-row-id"><span class="gvol-row-name"></span><span class="gvol-row-src"></span></span>
+              <span class="gvol-row-pct">0%</span>
+            </div>
+            <div class="gvol-row-ctl">
+              <ch5-slider class="gvol-slider" receiveStateValue="406" sendEventOnChange="456" handleShape="circle" size="regular"></ch5-slider>
+              <ch5-button class="gvol-mute" iconClass="fas fa-volume-mute" sendEventOnClick="546" receiveStateSelected="546" type="default" shape="circle" size="regular"></ch5-button>
+            </div>
+          </div>
+          <div class="gvol-row" data-on="587" data-label="407" data-source="347" data-vol="407" data-set="457">
+            <div class="gvol-row-head">
+              <span class="gvol-row-id"><span class="gvol-row-name"></span><span class="gvol-row-src"></span></span>
+              <span class="gvol-row-pct">0%</span>
+            </div>
+            <div class="gvol-row-ctl">
+              <ch5-slider class="gvol-slider" receiveStateValue="407" sendEventOnChange="457" handleShape="circle" size="regular"></ch5-slider>
+              <ch5-button class="gvol-mute" iconClass="fas fa-volume-mute" sendEventOnClick="547" receiveStateSelected="547" type="default" shape="circle" size="regular"></ch5-button>
+            </div>
+          </div>
+          <div class="gvol-row" data-on="588" data-label="408" data-source="348" data-vol="408" data-set="458">
+            <div class="gvol-row-head">
+              <span class="gvol-row-id"><span class="gvol-row-name"></span><span class="gvol-row-src"></span></span>
+              <span class="gvol-row-pct">0%</span>
+            </div>
+            <div class="gvol-row-ctl">
+              <ch5-slider class="gvol-slider" receiveStateValue="408" sendEventOnChange="458" handleShape="circle" size="regular"></ch5-slider>
+              <ch5-button class="gvol-mute" iconClass="fas fa-volume-mute" sendEventOnClick="548" receiveStateSelected="548" type="default" shape="circle" size="regular"></ch5-button>
+            </div>
+          </div>
+          <div class="gvol-row" data-on="589" data-label="409" data-source="349" data-vol="409" data-set="459">
+            <div class="gvol-row-head">
+              <span class="gvol-row-id"><span class="gvol-row-name"></span><span class="gvol-row-src"></span></span>
+              <span class="gvol-row-pct">0%</span>
+            </div>
+            <div class="gvol-row-ctl">
+              <ch5-slider class="gvol-slider" receiveStateValue="409" sendEventOnChange="459" handleShape="circle" size="regular"></ch5-slider>
+              <ch5-button class="gvol-mute" iconClass="fas fa-volume-mute" sendEventOnClick="549" receiveStateSelected="549" type="default" shape="circle" size="regular"></ch5-button>
+            </div>
+          </div>
+          <div class="gvol-row" data-on="590" data-label="410" data-source="350" data-vol="410" data-set="460">
+            <div class="gvol-row-head">
+              <span class="gvol-row-id"><span class="gvol-row-name"></span><span class="gvol-row-src"></span></span>
+              <span class="gvol-row-pct">0%</span>
+            </div>
+            <div class="gvol-row-ctl">
+              <ch5-slider class="gvol-slider" receiveStateValue="410" sendEventOnChange="460" handleShape="circle" size="regular"></ch5-slider>
+              <ch5-button class="gvol-mute" iconClass="fas fa-volume-mute" sendEventOnClick="550" receiveStateSelected="550" type="default" shape="circle" size="regular"></ch5-button>
+            </div>
+          </div>
+          <div class="gvol-row" data-on="591" data-label="411" data-source="351" data-vol="411" data-set="461">
+            <div class="gvol-row-head">
+              <span class="gvol-row-id"><span class="gvol-row-name"></span><span class="gvol-row-src"></span></span>
+              <span class="gvol-row-pct">0%</span>
+            </div>
+            <div class="gvol-row-ctl">
+              <ch5-slider class="gvol-slider" receiveStateValue="411" sendEventOnChange="461" handleShape="circle" size="regular"></ch5-slider>
+              <ch5-button class="gvol-mute" iconClass="fas fa-volume-mute" sendEventOnClick="551" receiveStateSelected="551" type="default" shape="circle" size="regular"></ch5-button>
+            </div>
+          </div>
+          <div class="gvol-row" data-on="592" data-label="412" data-source="352" data-vol="412" data-set="462">
+            <div class="gvol-row-head">
+              <span class="gvol-row-id"><span class="gvol-row-name"></span><span class="gvol-row-src"></span></span>
+              <span class="gvol-row-pct">0%</span>
+            </div>
+            <div class="gvol-row-ctl">
+              <ch5-slider class="gvol-slider" receiveStateValue="412" sendEventOnChange="462" handleShape="circle" size="regular"></ch5-slider>
+              <ch5-button class="gvol-mute" iconClass="fas fa-volume-mute" sendEventOnClick="552" receiveStateSelected="552" type="default" shape="circle" size="regular"></ch5-button>
+            </div>
+          </div>
+          <div class="gvol-row" data-on="593" data-label="413" data-source="353" data-vol="413" data-set="463">
+            <div class="gvol-row-head">
+              <span class="gvol-row-id"><span class="gvol-row-name"></span><span class="gvol-row-src"></span></span>
+              <span class="gvol-row-pct">0%</span>
+            </div>
+            <div class="gvol-row-ctl">
+              <ch5-slider class="gvol-slider" receiveStateValue="413" sendEventOnChange="463" handleShape="circle" size="regular"></ch5-slider>
+              <ch5-button class="gvol-mute" iconClass="fas fa-volume-mute" sendEventOnClick="553" receiveStateSelected="553" type="default" shape="circle" size="regular"></ch5-button>
+            </div>
+          </div>
+          <div class="gvol-row" data-on="594" data-label="414" data-source="354" data-vol="414" data-set="464">
+            <div class="gvol-row-head">
+              <span class="gvol-row-id"><span class="gvol-row-name"></span><span class="gvol-row-src"></span></span>
+              <span class="gvol-row-pct">0%</span>
+            </div>
+            <div class="gvol-row-ctl">
+              <ch5-slider class="gvol-slider" receiveStateValue="414" sendEventOnChange="464" handleShape="circle" size="regular"></ch5-slider>
+              <ch5-button class="gvol-mute" iconClass="fas fa-volume-mute" sendEventOnClick="554" receiveStateSelected="554" type="default" shape="circle" size="regular"></ch5-button>
+            </div>
+          </div>
+          <div class="gvol-row" data-on="595" data-label="415" data-source="355" data-vol="415" data-set="465">
+            <div class="gvol-row-head">
+              <span class="gvol-row-id"><span class="gvol-row-name"></span><span class="gvol-row-src"></span></span>
+              <span class="gvol-row-pct">0%</span>
+            </div>
+            <div class="gvol-row-ctl">
+              <ch5-slider class="gvol-slider" receiveStateValue="415" sendEventOnChange="465" handleShape="circle" size="regular"></ch5-slider>
+              <ch5-button class="gvol-mute" iconClass="fas fa-volume-mute" sendEventOnClick="555" receiveStateSelected="555" type="default" shape="circle" size="regular"></ch5-button>
+            </div>
+          </div>
+          <div class="gvol-row" data-on="596" data-label="416" data-source="356" data-vol="416" data-set="466">
+            <div class="gvol-row-head">
+              <span class="gvol-row-id"><span class="gvol-row-name"></span><span class="gvol-row-src"></span></span>
+              <span class="gvol-row-pct">0%</span>
+            </div>
+            <div class="gvol-row-ctl">
+              <ch5-slider class="gvol-slider" receiveStateValue="416" sendEventOnChange="466" handleShape="circle" size="regular"></ch5-slider>
+              <ch5-button class="gvol-mute" iconClass="fas fa-volume-mute" sendEventOnClick="556" receiveStateSelected="556" type="default" shape="circle" size="regular"></ch5-button>
+            </div>
+          </div>
+          <div class="gvol-row" data-on="597" data-label="417" data-source="357" data-vol="417" data-set="467">
+            <div class="gvol-row-head">
+              <span class="gvol-row-id"><span class="gvol-row-name"></span><span class="gvol-row-src"></span></span>
+              <span class="gvol-row-pct">0%</span>
+            </div>
+            <div class="gvol-row-ctl">
+              <ch5-slider class="gvol-slider" receiveStateValue="417" sendEventOnChange="467" handleShape="circle" size="regular"></ch5-slider>
+              <ch5-button class="gvol-mute" iconClass="fas fa-volume-mute" sendEventOnClick="557" receiveStateSelected="557" type="default" shape="circle" size="regular"></ch5-button>
+            </div>
+          </div>
+          <div class="gvol-row" data-on="598" data-label="418" data-source="358" data-vol="418" data-set="468">
+            <div class="gvol-row-head">
+              <span class="gvol-row-id"><span class="gvol-row-name"></span><span class="gvol-row-src"></span></span>
+              <span class="gvol-row-pct">0%</span>
+            </div>
+            <div class="gvol-row-ctl">
+              <ch5-slider class="gvol-slider" receiveStateValue="418" sendEventOnChange="468" handleShape="circle" size="regular"></ch5-slider>
+              <ch5-button class="gvol-mute" iconClass="fas fa-volume-mute" sendEventOnClick="558" receiveStateSelected="558" type="default" shape="circle" size="regular"></ch5-button>
+            </div>
+          </div>
+          <div class="gvol-row" data-on="599" data-label="419" data-source="359" data-vol="419" data-set="469">
+            <div class="gvol-row-head">
+              <span class="gvol-row-id"><span class="gvol-row-name"></span><span class="gvol-row-src"></span></span>
+              <span class="gvol-row-pct">0%</span>
+            </div>
+            <div class="gvol-row-ctl">
+              <ch5-slider class="gvol-slider" receiveStateValue="419" sendEventOnChange="469" handleShape="circle" size="regular"></ch5-slider>
+              <ch5-button class="gvol-mute" iconClass="fas fa-volume-mute" sendEventOnClick="559" receiveStateSelected="559" type="default" shape="circle" size="regular"></ch5-button>
+            </div>
+          </div>
+          <div class="gvol-row" data-on="600" data-label="420" data-source="360" data-vol="420" data-set="470">
+            <div class="gvol-row-head">
+              <span class="gvol-row-id"><span class="gvol-row-name"></span><span class="gvol-row-src"></span></span>
+              <span class="gvol-row-pct">0%</span>
+            </div>
+            <div class="gvol-row-ctl">
+              <ch5-slider class="gvol-slider" receiveStateValue="420" sendEventOnChange="470" handleShape="circle" size="regular"></ch5-slider>
+              <ch5-button class="gvol-mute" iconClass="fas fa-volume-mute" sendEventOnClick="560" receiveStateSelected="560" type="default" shape="circle" size="regular"></ch5-button>
+            </div>
+          </div>
+          <div class="gvol-row" data-on="601" data-label="421" data-source="361" data-vol="421" data-set="471">
+            <div class="gvol-row-head">
+              <span class="gvol-row-id"><span class="gvol-row-name"></span><span class="gvol-row-src"></span></span>
+              <span class="gvol-row-pct">0%</span>
+            </div>
+            <div class="gvol-row-ctl">
+              <ch5-slider class="gvol-slider" receiveStateValue="421" sendEventOnChange="471" handleShape="circle" size="regular"></ch5-slider>
+              <ch5-button class="gvol-mute" iconClass="fas fa-volume-mute" sendEventOnClick="561" receiveStateSelected="561" type="default" shape="circle" size="regular"></ch5-button>
+            </div>
+          </div>
+          <div class="gvol-row" data-on="602" data-label="422" data-source="362" data-vol="422" data-set="472">
+            <div class="gvol-row-head">
+              <span class="gvol-row-id"><span class="gvol-row-name"></span><span class="gvol-row-src"></span></span>
+              <span class="gvol-row-pct">0%</span>
+            </div>
+            <div class="gvol-row-ctl">
+              <ch5-slider class="gvol-slider" receiveStateValue="422" sendEventOnChange="472" handleShape="circle" size="regular"></ch5-slider>
+              <ch5-button class="gvol-mute" iconClass="fas fa-volume-mute" sendEventOnClick="562" receiveStateSelected="562" type="default" shape="circle" size="regular"></ch5-button>
+            </div>
+          </div>
+          <div class="gvol-row" data-on="603" data-label="423" data-source="363" data-vol="423" data-set="473">
+            <div class="gvol-row-head">
+              <span class="gvol-row-id"><span class="gvol-row-name"></span><span class="gvol-row-src"></span></span>
+              <span class="gvol-row-pct">0%</span>
+            </div>
+            <div class="gvol-row-ctl">
+              <ch5-slider class="gvol-slider" receiveStateValue="423" sendEventOnChange="473" handleShape="circle" size="regular"></ch5-slider>
+              <ch5-button class="gvol-mute" iconClass="fas fa-volume-mute" sendEventOnClick="563" receiveStateSelected="563" type="default" shape="circle" size="regular"></ch5-button>
+            </div>
+          </div>
+          <div class="gvol-row" data-on="604" data-label="424" data-source="364" data-vol="424" data-set="474">
+            <div class="gvol-row-head">
+              <span class="gvol-row-id"><span class="gvol-row-name"></span><span class="gvol-row-src"></span></span>
+              <span class="gvol-row-pct">0%</span>
+            </div>
+            <div class="gvol-row-ctl">
+              <ch5-slider class="gvol-slider" receiveStateValue="424" sendEventOnChange="474" handleShape="circle" size="regular"></ch5-slider>
+              <ch5-button class="gvol-mute" iconClass="fas fa-volume-mute" sendEventOnClick="564" receiveStateSelected="564" type="default" shape="circle" size="regular"></ch5-button>
+            </div>
+          </div>
+          <div class="gvol-row" data-on="605" data-label="425" data-source="365" data-vol="425" data-set="475">
+            <div class="gvol-row-head">
+              <span class="gvol-row-id"><span class="gvol-row-name"></span><span class="gvol-row-src"></span></span>
+              <span class="gvol-row-pct">0%</span>
+            </div>
+            <div class="gvol-row-ctl">
+              <ch5-slider class="gvol-slider" receiveStateValue="425" sendEventOnChange="475" handleShape="circle" size="regular"></ch5-slider>
+              <ch5-button class="gvol-mute" iconClass="fas fa-volume-mute" sendEventOnClick="565" receiveStateSelected="565" type="default" shape="circle" size="regular"></ch5-button>
+            </div>
+          </div>
+          <div class="gvol-row" data-on="606" data-label="426" data-source="366" data-vol="426" data-set="476">
+            <div class="gvol-row-head">
+              <span class="gvol-row-id"><span class="gvol-row-name"></span><span class="gvol-row-src"></span></span>
+              <span class="gvol-row-pct">0%</span>
+            </div>
+            <div class="gvol-row-ctl">
+              <ch5-slider class="gvol-slider" receiveStateValue="426" sendEventOnChange="476" handleShape="circle" size="regular"></ch5-slider>
+              <ch5-button class="gvol-mute" iconClass="fas fa-volume-mute" sendEventOnClick="566" receiveStateSelected="566" type="default" shape="circle" size="regular"></ch5-button>
+            </div>
+          </div>
+          <div class="gvol-row" data-on="607" data-label="427" data-source="367" data-vol="427" data-set="477">
+            <div class="gvol-row-head">
+              <span class="gvol-row-id"><span class="gvol-row-name"></span><span class="gvol-row-src"></span></span>
+              <span class="gvol-row-pct">0%</span>
+            </div>
+            <div class="gvol-row-ctl">
+              <ch5-slider class="gvol-slider" receiveStateValue="427" sendEventOnChange="477" handleShape="circle" size="regular"></ch5-slider>
+              <ch5-button class="gvol-mute" iconClass="fas fa-volume-mute" sendEventOnClick="567" receiveStateSelected="567" type="default" shape="circle" size="regular"></ch5-button>
+            </div>
+          </div>
+          <div class="gvol-row" data-on="608" data-label="428" data-source="368" data-vol="428" data-set="478">
+            <div class="gvol-row-head">
+              <span class="gvol-row-id"><span class="gvol-row-name"></span><span class="gvol-row-src"></span></span>
+              <span class="gvol-row-pct">0%</span>
+            </div>
+            <div class="gvol-row-ctl">
+              <ch5-slider class="gvol-slider" receiveStateValue="428" sendEventOnChange="478" handleShape="circle" size="regular"></ch5-slider>
+              <ch5-button class="gvol-mute" iconClass="fas fa-volume-mute" sendEventOnClick="568" receiveStateSelected="568" type="default" shape="circle" size="regular"></ch5-button>
+            </div>
+          </div>
+          <div class="gvol-row" data-on="609" data-label="429" data-source="369" data-vol="429" data-set="479">
+            <div class="gvol-row-head">
+              <span class="gvol-row-id"><span class="gvol-row-name"></span><span class="gvol-row-src"></span></span>
+              <span class="gvol-row-pct">0%</span>
+            </div>
+            <div class="gvol-row-ctl">
+              <ch5-slider class="gvol-slider" receiveStateValue="429" sendEventOnChange="479" handleShape="circle" size="regular"></ch5-slider>
+              <ch5-button class="gvol-mute" iconClass="fas fa-volume-mute" sendEventOnClick="569" receiveStateSelected="569" type="default" shape="circle" size="regular"></ch5-button>
+            </div>
+          </div>
+          <div class="gvol-row" data-on="610" data-label="430" data-source="370" data-vol="430" data-set="480">
+            <div class="gvol-row-head">
+              <span class="gvol-row-id"><span class="gvol-row-name"></span><span class="gvol-row-src"></span></span>
+              <span class="gvol-row-pct">0%</span>
+            </div>
+            <div class="gvol-row-ctl">
+              <ch5-slider class="gvol-slider" receiveStateValue="430" sendEventOnChange="480" handleShape="circle" size="regular"></ch5-slider>
+              <ch5-button class="gvol-mute" iconClass="fas fa-volume-mute" sendEventOnClick="570" receiveStateSelected="570" type="default" shape="circle" size="regular"></ch5-button>
+            </div>
+          </div>
+          <div class="gvol-row" data-on="611" data-label="431" data-source="371" data-vol="431" data-set="481">
+            <div class="gvol-row-head">
+              <span class="gvol-row-id"><span class="gvol-row-name"></span><span class="gvol-row-src"></span></span>
+              <span class="gvol-row-pct">0%</span>
+            </div>
+            <div class="gvol-row-ctl">
+              <ch5-slider class="gvol-slider" receiveStateValue="431" sendEventOnChange="481" handleShape="circle" size="regular"></ch5-slider>
+              <ch5-button class="gvol-mute" iconClass="fas fa-volume-mute" sendEventOnClick="571" receiveStateSelected="571" type="default" shape="circle" size="regular"></ch5-button>
+            </div>
+          </div>
+          <div class="gvol-row" data-on="612" data-label="432" data-source="372" data-vol="432" data-set="482">
+            <div class="gvol-row-head">
+              <span class="gvol-row-id"><span class="gvol-row-name"></span><span class="gvol-row-src"></span></span>
+              <span class="gvol-row-pct">0%</span>
+            </div>
+            <div class="gvol-row-ctl">
+              <ch5-slider class="gvol-slider" receiveStateValue="432" sendEventOnChange="482" handleShape="circle" size="regular"></ch5-slider>
+              <ch5-button class="gvol-mute" iconClass="fas fa-volume-mute" sendEventOnClick="572" receiveStateSelected="572" type="default" shape="circle" size="regular"></ch5-button>
+            </div>
+          </div>
+        </div>
+
+        <div class="gvol-foot">
+          <button class="gvol-alloff" data-click="619" type="button">
+            <i class="fas fa-power-off"></i><span>All Off</span>
+          </button>
+        </div>
+
       </div>
 
       <!-- Drawer overlay (phone) -->

@@ -21,6 +21,13 @@
      Now Playing visible   d395  (high = show tile, low = hide)
      Transport             d381 Play | d382 Pause | d383 Next | d384 Prev
      Media panel toggle    d301 (carried over from music-v2)
+
+   Global Volume Rail (all on-zones):
+     Per-zone level set(32) a451–a482   (ch5-slider sendEventOnChange)
+     Per-zone mute (32)     d541–d572   (ch5-button toggle + feedback)
+     All zones off          d619
+     Master                 no join — panel-side, see initGlobalVolume()
+     Open/close             no join — pure JS
    ========================================================= */
 (function () {
   'use strict';
@@ -414,6 +421,217 @@
     window.addEventListener('resize', refreshAllNpScroll);
   }
 
+  /* =======================================================
+     Global Volume Rail
+     -------------------------------------------------------
+     Lists every zone SIMPL reports on. Per-zone sliders are
+     plain ch5-sliders (a401 in, a451 out) — CH5 owns those.
+
+     The master is the only custom part. It owns no join: it
+     averages the on-zone levels for display, and on drag it
+     applies one delta to every zone so the balance between
+     rooms survives.
+
+     The trick is gvolDrag.snap — the levels captured at grab.
+     Targets are computed from that snapshot every frame and
+     clamped only on the way out, so a zone pinned at 0 or 100
+     still remembers where it was and drops back into place
+     when you drag the other way. Clamping the stored value
+     instead would flatten the house permanently.
+     ======================================================= */
+  var gvolZones = [];   /* [{ el, onJoin, setJoin, level, on }] */
+  var gvolDrag  = null; /* { zones, snap, base, last } while the master moves */
+
+  var GVOL_SEND_MS = 100;  /* master throttle — 32 analogs a frame would flood */
+  var GVOL_IDLE_MS = 8000; /* auto-close the rail after this long untouched */
+
+  var gvolIdleTimer = null;
+
+  function gvolClamp(n) { return Math.max(0, Math.min(100, n)); }
+  function gvolToAnalog(pct) { return Math.round(gvolClamp(pct) * 655.35); }
+  function gvolToPct(analog) { return gvolClamp(Math.round((Number(analog) || 0) / 655.35)); }
+
+  /* Idle auto-close. Any touch inside the rail restarts the clock; a master
+     gesture in flight defers it rather than closing under the finger. */
+  function gvolClearIdle() {
+    if (gvolIdleTimer) { clearTimeout(gvolIdleTimer); gvolIdleTimer = null; }
+  }
+
+  function gvolKickIdle() {
+    var rail = document.getElementById('music-gvol-rail');
+    if (!rail || !rail.classList.contains('open')) return;
+    gvolClearIdle();
+    gvolIdleTimer = setTimeout(function () {
+      gvolIdleTimer = null;
+      if (gvolDrag) { gvolKickIdle(); return; } /* still dragging — wait it out */
+      setGvolOpen(false);
+    }, GVOL_IDLE_MS);
+  }
+
+  function setGvolOpen(open) {
+    var rail    = document.getElementById('music-gvol-rail');
+    var overlay = document.getElementById('music-gvol-overlay');
+    var btn     = document.getElementById('music-gvol-btn');
+    if (!rail) return;
+    if (open) { closeRoomDrawer(); closeVolDrawer(); }
+    rail.classList.toggle('open', !!open);
+    if (overlay) overlay.classList.toggle('open', !!open);
+    if (btn) btn.classList.toggle('open', !!open);
+    if (open) gvolKickIdle(); else gvolClearIdle();
+  }
+  function toggleGvol() {
+    var rail = document.getElementById('music-gvol-rail');
+    setGvolOpen(!(rail && rail.classList.contains('open')));
+  }
+
+  function gvolOnZones() {
+    var out = [];
+    for (var i = 0; i < gvolZones.length; i++) if (gvolZones[i].on) out.push(gvolZones[i]);
+    return out;
+  }
+
+  function gvolPaintMaster(pct) {
+    var slider = document.getElementById('music-gvol-master-slider');
+    var label  = document.getElementById('music-gvol-master-pct');
+    if (slider) slider.style.setProperty('--gvol-p', pct + '%');
+    if (label) label.textContent = pct + '%';
+  }
+
+  /* Count + empty state */
+  function gvolRefreshHead() {
+    var n = gvolOnZones().length;
+    var count = document.getElementById('music-gvol-count');
+    if (count) {
+      count.textContent = n === 0 ? 'No zones on'
+        : (n + (n === 1 ? ' zone on' : ' zones on'));
+    }
+    var empty = document.getElementById('music-gvol-empty');
+    if (empty) empty.classList.toggle('show', n === 0);
+    var master = document.getElementById('music-gvol-master');
+    if (master) master.classList.toggle('disabled', n === 0);
+  }
+
+  /* Master re-seats on the average of the on-zones — but never mid-gesture,
+     or the incoming a401–a432 echo would fight the thumb. */
+  function gvolRefreshMaster() {
+    if (gvolDrag) return;
+    var zones = gvolOnZones();
+    var sum = 0;
+    for (var i = 0; i < zones.length; i++) sum += zones[i].level;
+    var avg = zones.length ? Math.round(sum / zones.length) : 0;
+    var slider = document.getElementById('music-gvol-master-slider');
+    if (slider) slider.value = avg;
+    gvolPaintMaster(avg);
+  }
+
+  function gvolBeginDrag() {
+    var zones = gvolOnZones();
+    if (!zones.length) return false;
+    var snap = [], sum = 0;
+    for (var i = 0; i < zones.length; i++) {
+      snap.push(zones[i].level);
+      sum += zones[i].level;
+    }
+    gvolDrag = {
+      zones: zones,
+      snap: snap,
+      base: Math.round(sum / zones.length),
+      last: 0
+    };
+    return true;
+  }
+
+  function gvolApplyDelta(masterPct, force) {
+    if (!gvolDrag) return;
+    var now = Date.now();
+    if (!force && now - gvolDrag.last < GVOL_SEND_MS) return;
+    gvolDrag.last = now;
+
+    var delta = masterPct - gvolDrag.base;
+    for (var i = 0; i < gvolDrag.zones.length; i++) {
+      /* snap[i] is the untouched original — the virtual value lives here */
+      CrComLib.publishEvent('n', gvolDrag.zones[i].setJoin,
+        gvolToAnalog(gvolDrag.snap[i] + delta));
+    }
+  }
+
+  function gvolEndDrag(masterPct) {
+    if (!gvolDrag) return;
+    gvolApplyDelta(masterPct, true);
+    gvolDrag = null;
+    gvolRefreshMaster();
+  }
+
+  function initGlobalVolume() {
+    var rows = document.querySelectorAll('#music-gvol-list .gvol-row');
+    for (var i = 0; i < rows.length; i++) {
+      (function (row) {
+        var zone = {
+          el: row,
+          onJoin: row.getAttribute('data-on'),
+          setJoin: row.getAttribute('data-set'),
+          level: 0,
+          on: false
+        };
+        gvolZones.push(zone);
+
+        /* zone-on decides whether the row exists at all */
+        CrComLib.subscribeState('b', zone.onJoin, function (val) {
+          zone.on = (val === true || val === 'true');
+          row.classList.toggle('on', zone.on);
+          gvolRefreshHead();
+          gvolRefreshMaster();
+        });
+
+        CrComLib.subscribeState('s', row.getAttribute('data-label'), function (val) {
+          var el = row.querySelector('.gvol-row-name');
+          if (el) el.textContent = val || '';
+        });
+
+        CrComLib.subscribeState('s', row.getAttribute('data-source'), function (val) {
+          var el = row.querySelector('.gvol-row-src');
+          if (el) el.textContent = (val || '').trim();
+        });
+
+        /* level readout — the ch5-slider positions itself off the same join */
+        CrComLib.subscribeState('n', row.getAttribute('data-vol'), function (val) {
+          zone.level = gvolToPct(val);
+          var el = row.querySelector('.gvol-row-pct');
+          if (el) el.textContent = zone.level + '%';
+          gvolRefreshMaster();
+        });
+      })(rows[i]);
+    }
+
+    var slider = document.getElementById('music-gvol-master-slider');
+    if (slider) {
+      slider.addEventListener('pointerdown', function () { gvolBeginDrag(); gvolKickIdle(); });
+      slider.addEventListener('input', function () {
+        var pct = Number(slider.value) || 0;
+        gvolPaintMaster(pct);
+        if (!gvolDrag && !gvolBeginDrag()) return; /* keyboard / no zones on */
+        gvolApplyDelta(pct, false);
+        gvolKickIdle();
+      });
+      /* change fires on release; pointerup covers a drag that ends off-thumb */
+      slider.addEventListener('change', function () { gvolEndDrag(Number(slider.value) || 0); });
+      slider.addEventListener('pointerup', function () { gvolEndDrag(Number(slider.value) || 0); });
+      slider.addEventListener('pointercancel', function () { gvolEndDrag(Number(slider.value) || 0); });
+    }
+
+    var rail = document.getElementById('music-gvol-rail');
+    if (rail) {
+      /* capture: 'scroll' does not bubble, and slider drags start deep in
+         the ch5-slider's own DOM */
+      ['pointerdown', 'pointerup', 'input', 'change', 'scroll'].forEach(function (evt) {
+        rail.addEventListener(evt, gvolKickIdle, true);
+      });
+    }
+
+    gvolRefreshHead();
+    gvolRefreshMaster();
+  }
+
   /* ---- Init ---- */
   document.addEventListener('DOMContentLoaded', function () {
     var page = document.getElementById('page-music');
@@ -426,6 +644,9 @@
     var nowPlaying  = page.querySelector('.music-now-playing');
     var overlay     = document.getElementById('music-drawer-overlay');
     var volPill     = document.getElementById('music-vol-pill');
+    var gvolBtn     = document.getElementById('music-gvol-btn');
+    var gvolClose   = document.getElementById('music-gvol-close');
+    var gvolOverlay = document.getElementById('music-gvol-overlay');
 
     if (roomToggle)  roomToggle.addEventListener('click', openRoomDrawer);
     if (roomPill)    roomPill.addEventListener('click', openRoomDrawer);
@@ -434,6 +655,9 @@
     if (nowPlaying)  nowPlaying.addEventListener('click', function () { setMediaPanelOpen(true); });
     if (overlay)     overlay.addEventListener('click', function () { closeRoomDrawer(); closeVolDrawer(); });
     if (volPill)     volPill.addEventListener('click', function (e) { e.preventDefault(); toggleVolDrawer(); });
+    if (gvolBtn)     gvolBtn.addEventListener('click', function (e) { e.preventDefault(); toggleGvol(); });
+    if (gvolClose)   gvolClose.addEventListener('click', function () { setGvolOpen(false); });
+    if (gvolOverlay) gvolOverlay.addEventListener('click', function () { setGvolOpen(false); });
 
     styleMediaPlayer();
 
@@ -447,5 +671,6 @@
     initPower();
     initNowPlaying();
     initTransportFeedback();
+    initGlobalVolume();
   });
 })();

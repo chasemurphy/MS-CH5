@@ -70,7 +70,8 @@
 
     /* Close Music drawers when leaving that page */
     if (currentPage === 'music') {
-      ['music-room-drawer', 'music-drawer-overlay', 'music-media-panel', 'music-vol-drawer', 'music-vol-pill'].forEach(function (id) {
+      ['music-room-drawer', 'music-drawer-overlay', 'music-media-panel', 'music-vol-drawer', 'music-vol-pill',
+       'music-gvol-rail', 'music-gvol-overlay', 'music-gvol-btn'].forEach(function (id) {
         var el = document.getElementById(id);
         if (el) el.classList.remove('open');
       });
@@ -86,6 +87,9 @@
     /* Show Music volume pill only on the Music page */
     var musicVol = document.getElementById('music-vol-pill');
     if (musicVol) musicVol.classList.toggle('hidden', name !== 'music');
+    /* Show the global volume button only on the Music page */
+    var gvolBtn = document.getElementById('music-gvol-btn');
+    if (gvolBtn) gvolBtn.classList.toggle('hidden', name !== 'music');
 
     var homeBtn = document.getElementById('nav-home');
     if (homeBtn) {
