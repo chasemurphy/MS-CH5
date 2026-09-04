@@ -4189,7 +4189,10 @@ html[data-theme="dark"] {
      drop the bottom reserve too. */
   #page-av .av-content-row {
     padding-left: 280px;
-    padding-bottom: 0;
+    /* Pills are hidden here so their 72px reserve isn't needed, but the fixed
+       bottom nav still is: 72px nav − 24px page padding. Without it the source
+       list and the subpage controls run underneath it. */
+    padding-bottom: 48px;
   }
 
   /* Source panel becomes a persistent right sidebar (no slide animation) */
@@ -4408,6 +4411,23 @@ html[data-theme="dark"] {
 }
 @media (min-width: 900px) {
   .av-vol-drawer { display: none !important; }
+
+  /* On TSW the source panel is a persistent 240px sidebar, so a rail parked at
+     right:0 slides out *behind* it and only shows as a blur through the panel's
+     backdrop-filter. Dock it against the panel's left edge instead, above the
+     panel in z (#page-av .scene-panel is 71) so it stays crisp on the way in. */
+  .av-vol-rail {
+    right: 280px;  /* 240px source panel + 24px page padding + 16px gap */
+    top: 24px;     /* line up with the top of the source panel */
+    z-index: 72;
+    border-right: 1px solid var(--border-accent);
+    border-radius: 16px;
+    /* Floats free of the screen edge now, so drop the edge-docked side shadow */
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.30);
+    /* Closed state must clear the screen edge, not just the panel: 140px rail
+       + 280px offset + slack. */
+    transform: translateX(440px);
+  }
 
   .av-bottom-bar .bar-btn {
     padding: 14px 28px;
