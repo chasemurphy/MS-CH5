@@ -3711,6 +3711,55 @@ html[data-theme="dark"] {
 .av-no-source i    { font-size: 2.8rem; }
 .av-no-source span { font-family: var(--font-ui); font-size: 1rem; letter-spacing: 0.04em; }
 
+/* ---- Media Player subpage (d90) — full-bleed inside .av-main ----
+   Theme vars mirror styleMediaPlayer() in app/services/music.js, which sets
+   the same values inline on the Music page's instance. Keep the two in sync. */
+#av-sub-media {
+  padding: 0;
+  flex-direction: column;
+}
+#av-sub-media ch5-media-player,
+#av-sub-media .ch5-media-player {
+  flex: 1 1 0;
+  min-height: 0;
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  --ch5-media-player--background-color: var(--surface-primary);
+  --ch5-media-player--default-icon-color: var(--text);
+  --ch5-media-player--now-playing-icon-color: var(--text);
+  --ch5-media-player--header-icon-color: var(--text);
+  --ch5-media-player--default-mp-back-icon-color: var(--text);
+  --ch5-media-player--my-music-menu-icon-color: var(--accent);
+  --ch5-media-player--active-icon-color: #ffffff;
+  --ch5-media-player--active-icon-background-color: var(--accent);
+  --ch5-media-player--icon-button-pressed-background-color: var(--surface-secondary);
+  --ch5-media-player--header-icon-background-color: var(--surface-secondary);
+  --ch5-media-player--primary-font-color: var(--text);
+  --ch5-media-player--secondary-font-color: var(--text-muted, var(--icon-muted));
+  --ch5-media-player--default-header-text-color: var(--text);
+  --ch5-media-player--default-track-info-text-color: var(--text);
+  --ch5-media-player--default-provider-text-color: var(--text-muted, var(--icon-muted));
+  --ch5-media-player--default-progressbar-time-color: var(--text-muted, var(--icon-muted));
+  --ch5-media-player--progressbar-background-color: var(--surface-secondary);
+  --ch5-media-player--progressbar-track-color: var(--accent);
+  --ch5-media-player--default-progressbar-color: var(--surface-secondary);
+  --ch5-media-player--loading-indicator-color: var(--accent);
+  --ch5-media-player--player-name-background-color: var(--surface-secondary);
+  --ch5-media-player--border-color: var(--border-accent);
+  --ch5-media-player--default-border-color: var(--border-accent);
+  --ch5-media-player--menu-items-border-color: var(--border-accent);
+  --ch5-media-player--default-menu-items-border-color: var(--border-accent);
+  --ch5-media-player--active-menu-list-item-background-color: rgba(var(--accent-rgb), 0.1);
+  --ch5-media-player--default-album-art-placeholder-color: var(--surface-secondary);
+  --ch5-media-player--popup-font-color: var(--text);
+  --ch5-media-player--popup-border-color: var(--border-accent);
+  --ch5-media-player--popup-overlay-background-color: rgba(0, 0, 0, 0.5);
+  --ch5-media-player--popup-active-button-background-color: var(--accent);
+  --ch5-media-player--popup-active-button-color: #ffffff;
+  --ch5-media-player--popup-input-border-color: var(--border-accent);
+}
+
 /* ---- 3-column subpage layout (SAT / DVD) ---- */
 .av-sub-layout {
   display: flex;

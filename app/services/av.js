@@ -15,7 +15,8 @@
      Source icon (analog):    a41–a64  (0 or 99 = derive from name)
      Subpage type (SIMPL→):   d80 blank | d81 DirecTV | d82 Comcast
                                d83 DVD1 | d85 Kaleidescape | d87 AppleTV
-     Powered-off overlay:     d50 high → av-sub-poweredoff (overrides d80–d87)
+                               d90 Media Player (CRPC 300–306, shared w/ Music)
+     Powered-off overlay:     d50 high → av-sub-poweredoff (overrides d80–d90)
      Trackpad (swipe/tap):    d120 up | d121 down | d122 left | d123 right
                                d124 tap/select
    ========================================================= */
@@ -53,7 +54,8 @@
     82: 'av-sub-sat2',
     83: 'av-sub-dvd1',
     85: 'av-sub-kaleidescape',
-    87: 'av-sub-appletv'
+    87: 'av-sub-appletv',
+    90: 'av-sub-media'
   };
 
   /* ---- Per-source state (name + analog icon value) ---- */
