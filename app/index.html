@@ -16,22 +16,16 @@
 
   <!-- ===== Header Bar ===== -->
   <header id="header-bar">
-    <ch5-button id="nav-home" class="header-nav-btn hidden"
-      iconClass="fas fa-home"
-      label=""
-      sendEventOnClick="200"
-      type="default"
-      shape="rectangle"
-      size="regular">
-    </ch5-button>
+    <!-- Room menu (phone) — opens the active page's room drawer. Pure JS, no join;
+         on TSW the drawers are persistent sidebars so this is hidden. -->
+    <button id="nav-rooms" class="header-rooms-btn hidden" type="button" aria-label="Select Room">
+      <i class="fas fa-bars"></i>
+    </button>
     <ch5-text id="header-title" receiveStateLabel="1"></ch5-text>
+    <!-- TV volume pill (TSW only) — opens the slide-in rail. Phone uses the subheader. -->
     <button id="av-vol-pill" class="av-vol-pill hidden" type="button" aria-label="Volume">
       <i class="fas fa-volume-up" id="av-vol-pill-icon"></i>
       <span id="av-vol-pct">—</span>
-    </button>
-    <button id="music-vol-pill" class="av-vol-pill hidden" type="button" aria-label="Music Volume">
-      <i class="fas fa-volume-up" id="music-vol-pill-icon"></i>
-      <span id="music-vol-pill-pct">—</span>
     </button>
     <button id="music-gvol-btn" class="gvol-btn hidden" type="button" aria-label="All Zone Volume">
       <i class="fas fa-volume-up"></i>
@@ -208,17 +202,14 @@
     -->
     <div id="page-music" class="page">
 
-      <!-- Volume drawer (iPhone) — drops down from header on music-vol-pill tap -->
-      <div id="music-vol-drawer" class="av-vol-drawer">
-        <div class="av-vol-drawer-row">
-          <button id="music-vol-drawer-mute" class="av-vol-drawer-btn" data-click="393"><i class="fas fa-volume-mute"></i></button>
-          <button id="music-vol-drawer-dn" class="av-vol-drawer-btn" data-hold="392"><i class="fas fa-volume-down"></i></button>
-          <button id="music-vol-drawer-up" class="av-vol-drawer-btn" data-hold="391"><i class="fas fa-volume-up"></i></button>
-          <span id="music-vol-drawer-pct" class="av-vol-drawer-pct">—</span>
-        </div>
-        <div class="av-vol-drawer-track">
-          <div id="music-vol-drawer-fill" class="av-vol-drawer-fill"></div>
-        </div>
+      <!-- Volume subheader (phone) — always docked under the header.
+           TSW uses the right Volume panel instead. -->
+      <div id="music-vol-sub" class="vol-sub">
+        <button class="vol-sub-btn vol-sub-mute" data-click="393" aria-label="Mute"><i class="fas fa-volume-mute"></i></button>
+        <button class="vol-sub-btn" data-hold="392" aria-label="Volume down"><i class="fas fa-minus"></i></button>
+        <div class="vol-sub-track"><div id="music-vol-sub-fill" class="vol-sub-fill"></div></div>
+        <button class="vol-sub-btn" data-hold="391" aria-label="Volume up"><i class="fas fa-plus"></i></button>
+        <span id="music-vol-sub-pct" class="vol-sub-pct">—</span>
       </div>
 
 
@@ -650,25 +641,14 @@
               <div class="music-np-line music-np-album"><span class="music-np-text"><span class="music-np-text-inner" id="music-np-383"></span></span></div>
               <div class="music-np-line music-np-station"><span class="music-np-text"><span class="music-np-text-inner" id="music-np-381"></span></span></div>
             </div>
-            <!-- Volume arc: shows active-zone volume from a400 -->
-            <svg class="music-vol-arc" viewBox="0 0 72 72" aria-hidden="true">
-              <circle class="music-vol-arc-bg" cx="36" cy="36" r="31"></circle>
-              <circle class="music-vol-arc-fg" id="music-vol-arc-fg" cx="36" cy="36" r="31"></circle>
-              <text class="music-vol-arc-num" x="36" y="40" text-anchor="middle" id="music-vol-arc-num">0</text>
-              <text class="music-vol-arc-lbl" x="36" y="54" text-anchor="middle">VOL</text>
-            </svg>
           </div>
 
-          <!-- Transport row + inline vol +/- micro buttons (phone only) -->
+          <!-- Transport row -->
           <div class="music-transport-row">
             <div class="music-transport-grp">
               <button class="music-transport-btn music-transport-play" data-click="381" title="Play"><i class="fas fa-play"></i></button>
               <button class="music-transport-btn music-transport-pause" data-click="382" title="Pause"><i class="fas fa-pause"></i></button>
               <button class="music-transport-btn" data-click="383" title="Next"><i class="fas fa-step-forward"></i></button>
-            </div>
-            <div class="music-vol-micro-grp">
-              <button class="music-vol-micro" data-hold="392" title="Vol -"><i class="fas fa-minus"></i></button>
-              <button class="music-vol-micro" data-hold="391" title="Vol +"><i class="fas fa-plus"></i></button>
             </div>
           </div>
 
@@ -805,13 +785,6 @@
         <div id="music-media-toggle" class="bar-btn"><i class="fas fa-play-circle"></i> Media</div>
       </div>
 
-      <!-- Room Select pill (iPhone only — drawer isn't persistent on phone) -->
-      <button id="music-room-pill" class="music-room-pill" type="button" aria-label="Select Zone">
-        <i class="fas fa-music"></i>
-        <span class="music-room-pill-label">Music</span>
-        <i class="fas fa-chevron-down music-room-pill-chev"></i>
-      </button>
-
     </div>
     <!-- ===== Lighting Page ===== -->
     <div id="page-lighting" class="page">
@@ -905,9 +878,6 @@
         </div>
 
       </div>
-
-      <!-- Floating room pill (phone only) — opens the drawer. JS keeps text in sync. -->
-      <div id="lighting-room-pill" class="room-pill"><span class="room-pill-name"></span></div>
 
       <!-- Legacy bottom bar — kept hidden by default (CSS), no longer used in the new layout. -->
       <div class="lighting-bottom-bar" hidden>
@@ -1004,9 +974,6 @@
         </div>
 
       </div>
-
-      <!-- Floating room pill (phone only) — opens the drawer. JS keeps text in sync. -->
-      <div id="shades-room-pill" class="room-pill"><span class="room-pill-name"></span></div>
 
       <!-- Legacy bottom bar — kept hidden by default (CSS), no longer used in the new layout. -->
       <div class="shades-bottom-bar" hidden>
@@ -1196,13 +1163,20 @@
 
       </div>
 
-      <!-- Floating room pill (phone only) — opens the drawer. JS keeps text in sync. -->
-      <div id="climate-room-pill" class="room-pill"><span class="room-pill-name"></span></div>
-
     </div>
 
     <!-- ===== AV Page ===== -->
     <div id="page-av" class="page">
+
+      <!-- Volume subheader (phone) — always docked under the header.
+           TSW uses the header pill + slide-in rail instead. -->
+      <div id="av-vol-sub" class="vol-sub">
+        <button class="vol-sub-btn vol-sub-mute" data-click="99" aria-label="Mute"><i class="fas fa-volume-mute"></i></button>
+        <button class="vol-sub-btn" data-hold="98" aria-label="Volume down"><i class="fas fa-minus"></i></button>
+        <div class="vol-sub-track"><div id="av-vol-sub-fill" class="vol-sub-fill"></div></div>
+        <button class="vol-sub-btn" data-hold="97" aria-label="Volume up"><i class="fas fa-plus"></i></button>
+        <span id="av-vol-sub-pct" class="vol-sub-pct">—</span>
+      </div>
 
       <!-- Drawer overlay -->
       <div id="av-drawer-overlay" class="drawer-overlay"></div>
@@ -1507,27 +1481,13 @@
 
       </div><!-- /.av-content-row -->
 
-      <!-- Floating pills (phone + TSW) — open room drawer / source drawer -->
-      <div id="av-room-pill" class="room-pill"><span class="room-pill-name"></span></div>
+      <!-- Floating Sources pill (phone) — opens the source drawer. Rooms open from the header menu. -->
       <div id="av-source-pill" class="room-pill room-pill-right"><span class="room-pill-name"></span></div>
 
       <!-- Legacy bottom bar — kept hidden by default, no longer used -->
       <div class="av-bottom-bar" hidden>
         <div id="av-room-toggle" class="bar-btn"><i class="fas fa-bars"></i> Rooms</div>
         <div id="av-source-toggle" class="bar-btn"><i class="fas fa-list"></i> <span id="av-source-toggle-label">Sources</span></div>
-      </div>
-
-      <!-- Volume drawer (iPhone) — drops down under header when av-vol-pill tapped -->
-      <div id="av-vol-drawer" class="av-vol-drawer">
-        <div class="av-vol-drawer-row">
-          <button id="av-vol-drawer-mute" class="av-vol-drawer-btn" data-click="99"><i class="fas fa-volume-mute"></i></button>
-          <button id="av-vol-drawer-dn" class="av-vol-drawer-btn" data-hold="98"><i class="fas fa-volume-down"></i></button>
-          <button id="av-vol-drawer-up" class="av-vol-drawer-btn" data-hold="97"><i class="fas fa-volume-up"></i></button>
-          <span id="av-vol-drawer-pct" class="av-vol-drawer-pct">—</span>
-        </div>
-        <div class="av-vol-drawer-track">
-          <div id="av-vol-drawer-fill" class="av-vol-drawer-fill"></div>
-        </div>
       </div>
 
       <!-- Volume rail (TSW) — slides in from right when av-vol-pill tapped -->
@@ -1550,42 +1510,50 @@
   </main>
 
   <!-- ===== Bottom Navigation =====
-       Hidden on Home; visible on subsystem pages. Each item:
-         data-pulse → digital pulse join (matches Home tile click joins)
+       Hidden on Home; visible on subsystem pages. Home is pinned at the left;
+       the systems sit in a track that swipes sideways when they don't all fit.
+       Each item:
+         data-pulse → digital pulse join (matches Home tile click joins; d200 = Home)
          data-show  → digital visibility join (matches Home tile show joins)
        Active state synced from current page (data-page). -->
   <nav id="bottom-nav" class="hidden">
-    <div class="bnav-item" data-page="av"       data-pulse="4" data-show="14">
-      <i class="fas fa-tv bnav-icon"></i>
-      <span class="bnav-label">TV</span>
+    <div class="bnav-item bnav-home" data-page="home" data-pulse="200">
+      <i class="fas fa-home bnav-icon"></i>
+      <span class="bnav-label">Home</span>
     </div>
-    <div class="bnav-item" data-page="music"    data-pulse="5" data-show="15">
-      <i class="fas fa-music bnav-icon"></i>
-      <span class="bnav-label">Music</span>
-    </div>
-    <div class="bnav-item" data-page="lighting" data-pulse="1" data-show="11">
-      <i class="fas fa-lightbulb bnav-icon"></i>
-      <span class="bnav-label">Lighting</span>
-    </div>
-    <div class="bnav-item" data-page="shades"   data-pulse="3" data-show="13">
-      <i class="fas fa-window-maximize bnav-icon"></i>
-      <span class="bnav-label">Shades</span>
-    </div>
-    <div class="bnav-item" data-page="climate"  data-pulse="2" data-show="12">
-      <i class="fas fa-thermometer-half bnav-icon"></i>
-      <span class="bnav-label">Climate</span>
-    </div>
-    <div class="bnav-item" data-page="system"   data-pulse="7" data-show="17">
-      <i class="fas fa-cog bnav-icon"></i>
-      <span class="bnav-label">System</span>
-    </div>
-    <div class="bnav-item" data-page="security" data-pulse="6" data-show="16">
-      <i class="fas fa-shield-alt bnav-icon"></i>
-      <span class="bnav-label">Security</span>
-    </div>
-    <div class="bnav-item" data-page="access"   data-pulse="8" data-show="18">
-      <i class="fas fa-key bnav-icon"></i>
-      <span class="bnav-label">Access</span>
+    <div class="bnav-track" id="bnav-track">
+      <div class="bnav-item" data-page="av"       data-pulse="4" data-show="14">
+        <i class="fas fa-tv bnav-icon"></i>
+        <span class="bnav-label">TV</span>
+      </div>
+      <div class="bnav-item" data-page="music"    data-pulse="5" data-show="15">
+        <i class="fas fa-music bnav-icon"></i>
+        <span class="bnav-label">Music</span>
+      </div>
+      <div class="bnav-item" data-page="lighting" data-pulse="1" data-show="11">
+        <i class="fas fa-lightbulb bnav-icon"></i>
+        <span class="bnav-label">Lighting</span>
+      </div>
+      <div class="bnav-item" data-page="shades"   data-pulse="3" data-show="13">
+        <i class="fas fa-window-maximize bnav-icon"></i>
+        <span class="bnav-label">Shades</span>
+      </div>
+      <div class="bnav-item" data-page="climate"  data-pulse="2" data-show="12">
+        <i class="fas fa-thermometer-half bnav-icon"></i>
+        <span class="bnav-label">Climate</span>
+      </div>
+      <div class="bnav-item" data-page="system"   data-pulse="7" data-show="17">
+        <i class="fas fa-cog bnav-icon"></i>
+        <span class="bnav-label">System</span>
+      </div>
+      <div class="bnav-item" data-page="security" data-pulse="6" data-show="16">
+        <i class="fas fa-shield-alt bnav-icon"></i>
+        <span class="bnav-label">Security</span>
+      </div>
+      <div class="bnav-item" data-page="access"   data-pulse="8" data-show="18">
+        <i class="fas fa-key bnav-icon"></i>
+        <span class="bnav-label">Access</span>
+      </div>
     </div>
   </nav>
 

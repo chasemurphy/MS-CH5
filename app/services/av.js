@@ -73,17 +73,10 @@
     if (titleEl) titleEl.textContent = currentRoomName ? currentRoomName + ' TV' : 'TV';
     var srcLabel = document.getElementById('av-source-toggle-label');
     if (srcLabel) srcLabel.textContent = currentSourceName || 'Sources';
-    updateRoomPill();
     updateSourcePill();
   }
 
-  /* Floating pills — show current room/source on phone, open drawers on tap */
-  function updateRoomPill() {
-    var pill = document.getElementById('av-room-pill');
-    if (!pill) return;
-    var nameEl = pill.querySelector('.room-pill-name');
-    if (nameEl) nameEl.textContent = currentRoomName || '';
-  }
+  /* Floating Sources pill — shows current source on phone, opens the source drawer */
   function updateSourcePill() {
     var pill = document.getElementById('av-source-pill');
     if (!pill) return;
@@ -106,6 +99,16 @@
     document.getElementById('av-room-drawer').classList.remove('open');
     document.getElementById('av-drawer-overlay').classList.remove('open');
   }
+  /* Header menu button (navigation.js) opens the room drawer */
+  window._avToggleRooms = function () {
+    if (document.getElementById('av-room-drawer').classList.contains('open')) {
+      closeRoomDrawer();
+    } else {
+      closeSourcePanel();
+      closeVolPanel();
+      openRoomDrawer();
+    }
+  };
   function openSourcePanel() {
     document.getElementById('av-source-panel').classList.add('open');
     var ov = document.getElementById('av-drawer-overlay');
@@ -124,7 +127,7 @@
     closeVolPanel();
   }
 
-  /* ---- Volume panel (drawer on phone, rail on TSW) ---- */
+  /* ---- Volume rail (TSW) — phone uses the always-on subheader ---- */
   var VOL_AUTOCLOSE_MS = 5000;
   var volAutoCloseTimer = null;
   function scheduleVolAutoClose() {
@@ -139,29 +142,22 @@
   }
 
   function openVolPanel() {
-    var pill   = document.getElementById('av-vol-pill');
-    var drawer = document.getElementById('av-vol-drawer');
-    var rail   = document.getElementById('av-vol-rail');
-    if (pill)   pill.classList.add('open');
-    if (drawer) drawer.classList.add('open');
-    if (rail)   rail.classList.add('open');
+    var pill = document.getElementById('av-vol-pill');
+    var rail = document.getElementById('av-vol-rail');
+    if (pill) pill.classList.add('open');
+    if (rail) rail.classList.add('open');
     scheduleVolAutoClose();
   }
   function closeVolPanel() {
-    var pill   = document.getElementById('av-vol-pill');
-    var drawer = document.getElementById('av-vol-drawer');
-    var rail   = document.getElementById('av-vol-rail');
-    if (pill)   pill.classList.remove('open');
-    if (drawer) drawer.classList.remove('open');
-    if (rail)   rail.classList.remove('open');
+    var pill = document.getElementById('av-vol-pill');
+    var rail = document.getElementById('av-vol-rail');
+    if (pill) pill.classList.remove('open');
+    if (rail) rail.classList.remove('open');
     clearVolAutoClose();
   }
 
   function initVolAutoClose() {
-    var btnIds = [
-      'av-vol-drawer-up', 'av-vol-drawer-dn', 'av-vol-drawer-mute',
-      'av-vol-rail-up',   'av-vol-rail-dn',   'av-vol-rail-mute'
-    ];
+    var btnIds = ['av-vol-rail-up', 'av-vol-rail-dn', 'av-vol-rail-mute'];
     btnIds.forEach(function (id) {
       var el = document.getElementById(id);
       if (el) el.addEventListener('pointerdown', scheduleVolAutoClose);
@@ -481,13 +477,13 @@
       var n = Number(val) || 0;
       var pct = Math.round(n / 655.35);
       var txt = pct + '%';
-      var ids = ['av-vol-pct', 'av-vol-drawer-pct', 'av-vol-rail-pct'];
+      var ids = ['av-vol-pct', 'av-vol-sub-pct', 'av-vol-rail-pct'];
       for (var i = 0; i < ids.length; i++) {
         var el = document.getElementById(ids[i]);
         if (el) el.textContent = txt;
       }
-      var dFill = document.getElementById('av-vol-drawer-fill');
-      if (dFill) dFill.style.width  = pct + '%';
+      var sFill = document.getElementById('av-vol-sub-fill');
+      if (sFill) sFill.style.width  = pct + '%';
       var rFill = document.getElementById('av-vol-rail-fill');
       if (rFill) rFill.style.height = pct + '%';
     });
@@ -497,7 +493,7 @@
   function initMute() {
     CrComLib.subscribeState('b', '99', function (val) {
       var on = val === true || val === 'true';
-      var ids = ['av-vol-pill', 'av-vol-drawer-mute', 'av-vol-rail-mute'];
+      var ids = ['av-vol-pill', 'av-vol-sub', 'av-vol-rail-mute'];
       for (var i = 0; i < ids.length; i++) {
         var el = document.getElementById(ids[i]);
         if (el) el.classList.toggle('muted', on);
@@ -546,13 +542,7 @@
     });
     if (overlay) overlay.addEventListener('click', closeAllDrawers);
 
-    var roomPill   = document.getElementById('av-room-pill');
     var sourcePill = document.getElementById('av-source-pill');
-    if (roomPill) roomPill.addEventListener('click', function () {
-      closeSourcePanel();
-      closeVolPanel();
-      openRoomDrawer();
-    });
     if (sourcePill) sourcePill.addEventListener('click', function () {
       closeRoomDrawer();
       closeVolPanel();

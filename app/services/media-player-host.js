@@ -35,7 +35,7 @@
      .open-but-hidden at a breakpoint (display:none) are skipped below. */
   var COVERS = {
     'page-music': ['music-drawer-overlay', 'music-room-drawer', 'music-gvol-overlay', 'music-gvol-rail'],
-    'page-av':    ['av-drawer-overlay', 'av-room-drawer', 'av-source-panel', 'av-vol-drawer', 'av-vol-rail']
+    'page-av':    ['av-drawer-overlay', 'av-room-drawer', 'av-source-panel', 'av-vol-rail']
   };
   /* Persistent sidebars beside the slot on TSW — they only cover on phone */
   var DOCKED_ON_TSW = ['music-room-drawer', 'av-room-drawer', 'av-source-panel'];

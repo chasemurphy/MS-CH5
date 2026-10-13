@@ -44,42 +44,23 @@
     if (titleEl) titleEl.textContent = currentRoomName || 'Music';
   }
 
-  function updateRoomPillLabel() {
-    var lbl = document.querySelector('#music-room-pill .music-room-pill-label');
-    if (lbl) lbl.textContent = currentRoomName || 'Select Zone';
-  }
-
   window._musicGetTitle = updateMusicHeader;
 
   /* ---- Drawer ---- */
   function openRoomDrawer() {
+    setGvolOpen(false);
     document.getElementById('music-room-drawer').classList.add('open');
     document.getElementById('music-drawer-overlay').classList.add('open');
-    closeVolDrawer();
   }
   function closeRoomDrawer() {
     document.getElementById('music-room-drawer').classList.remove('open');
     document.getElementById('music-drawer-overlay').classList.remove('open');
   }
-
-  /* ---- Header volume pill + drawer (phone) ---- */
-  function openVolDrawer() {
-    var pill = document.getElementById('music-vol-pill');
-    var drawer = document.getElementById('music-vol-drawer');
-    if (pill) pill.classList.add('open');
-    if (drawer) drawer.classList.add('open');
-  }
-  function closeVolDrawer() {
-    var pill = document.getElementById('music-vol-pill');
-    var drawer = document.getElementById('music-vol-drawer');
-    if (pill) pill.classList.remove('open');
-    if (drawer) drawer.classList.remove('open');
-  }
-  function toggleVolDrawer() {
-    var pill = document.getElementById('music-vol-pill');
-    if (pill && pill.classList.contains('open')) closeVolDrawer();
-    else { closeRoomDrawer(); openVolDrawer(); }
-  }
+  /* Header menu button (navigation.js) opens the zone drawer */
+  window._musicToggleRooms = function () {
+    if (document.getElementById('music-room-drawer').classList.contains('open')) closeRoomDrawer();
+    else openRoomDrawer();
+  };
 
   /* ---- Media panel: fills .music-main; opened by tapping Now Playing ---- */
   function setMediaPanelOpen(open) {
@@ -245,7 +226,6 @@
     CrComLib.subscribeState('s', '395', function (val) {
       currentRoomName = val || '';
       updateMusicHeader();
-      updateRoomPillLabel();
     });
     CrComLib.subscribeState('s', '396', function (val) {
       currentSourceName = val || '';
@@ -254,22 +234,11 @@
 
   /* ---- Volume (active zone, a400) ---- */
   function initVolume() {
-    var arcCircumference = 2 * Math.PI * 31; /* r=31 in viewBox 0 0 72 72 */
-    var arcFg = document.getElementById('music-vol-arc-fg');
-    if (arcFg) {
-      arcFg.style.strokeDasharray = arcCircumference;
-      arcFg.style.strokeDashoffset = arcCircumference;
-    }
-
     CrComLib.subscribeState('n', '400', function (val) {
       var n = Number(val) || 0;
       var pct = Math.round(n / 655.35);
       var pctClamped = Math.max(0, Math.min(100, pct));
       var pctText = pctClamped + '%';
-
-      var arcNum = document.getElementById('music-vol-arc-num');
-      if (arcNum) arcNum.textContent = pctClamped;
-      if (arcFg) arcFg.style.strokeDashoffset = arcCircumference * (1 - pctClamped / 100);
 
       var bigNum = document.getElementById('music-vol-big-num');
       if (bigNum) bigNum.textContent = pctClamped;
@@ -277,13 +246,11 @@
       var barFill = document.getElementById('music-vol-bar-fill');
       if (barFill) barFill.style.width = pctClamped + '%';
 
-      /* Header pill + phone drawer */
-      var pillPct = document.getElementById('music-vol-pill-pct');
-      if (pillPct) pillPct.textContent = pctText;
-      var drawerPct = document.getElementById('music-vol-drawer-pct');
-      if (drawerPct) drawerPct.textContent = pctText;
-      var drawerFill = document.getElementById('music-vol-drawer-fill');
-      if (drawerFill) drawerFill.style.width = pctClamped + '%';
+      /* Phone subheader */
+      var subPct = document.getElementById('music-vol-sub-pct');
+      if (subPct) subPct.textContent = pctText;
+      var subFill = document.getElementById('music-vol-sub-fill');
+      if (subFill) subFill.style.width = pctClamped + '%';
     });
   }
 
@@ -293,12 +260,8 @@
       var on = val === true || val === 'true';
       var muteBtn = document.getElementById('music-mute-btn');
       if (muteBtn) muteBtn.classList.toggle('muted', on);
-      var arc = document.querySelector('#page-music .music-vol-arc');
-      if (arc) arc.classList.toggle('muted', on);
-      var pill = document.getElementById('music-vol-pill');
-      if (pill) pill.classList.toggle('muted', on);
-      var drawerMute = document.getElementById('music-vol-drawer-mute');
-      if (drawerMute) drawerMute.classList.toggle('muted', on);
+      var sub = document.getElementById('music-vol-sub');
+      if (sub) sub.classList.toggle('muted', on);
     });
   }
 
@@ -433,7 +396,7 @@
     var overlay = document.getElementById('music-gvol-overlay');
     var btn     = document.getElementById('music-gvol-btn');
     if (!rail) return;
-    if (open) { closeRoomDrawer(); closeVolDrawer(); }
+    if (open) closeRoomDrawer();
     rail.classList.toggle('open', !!open);
     if (overlay) overlay.classList.toggle('open', !!open);
     if (btn) btn.classList.toggle('open', !!open);
@@ -598,23 +561,19 @@
     if (!page) return;
 
     var roomToggle  = document.getElementById('music-room-toggle');
-    var roomPill    = document.getElementById('music-room-pill');
     var mediaToggle = document.getElementById('music-media-toggle');
     var mediaClose  = document.getElementById('music-media-close');
     var nowPlaying  = page.querySelector('.music-now-playing');
     var overlay     = document.getElementById('music-drawer-overlay');
-    var volPill     = document.getElementById('music-vol-pill');
     var gvolBtn     = document.getElementById('music-gvol-btn');
     var gvolClose   = document.getElementById('music-gvol-close');
     var gvolOverlay = document.getElementById('music-gvol-overlay');
 
     if (roomToggle)  roomToggle.addEventListener('click', openRoomDrawer);
-    if (roomPill)    roomPill.addEventListener('click', openRoomDrawer);
     if (mediaToggle) mediaToggle.addEventListener('click', toggleMediaPanel);
     if (mediaClose)  mediaClose.addEventListener('click', function () { setMediaPanelOpen(false); });
     if (nowPlaying)  nowPlaying.addEventListener('click', function () { setMediaPanelOpen(true); });
-    if (overlay)     overlay.addEventListener('click', function () { closeRoomDrawer(); closeVolDrawer(); });
-    if (volPill)     volPill.addEventListener('click', function (e) { e.preventDefault(); toggleVolDrawer(); });
+    if (overlay)     overlay.addEventListener('click', closeRoomDrawer);
     if (gvolBtn)     gvolBtn.addEventListener('click', function (e) { e.preventDefault(); toggleGvol(); });
     if (gvolClose)   gvolClose.addEventListener('click', function () { setGvolOpen(false); });
     if (gvolOverlay) gvolOverlay.addEventListener('click', function () { setGvolOpen(false); });

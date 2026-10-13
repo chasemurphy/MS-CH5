@@ -49,14 +49,6 @@
     titleEl.textContent = currentRoomName ? currentRoomName + ' Climate' : 'Climate';
   }
 
-  /* Floating room pill — shows current room name on phone, opens drawer on tap */
-  function updateRoomPill() {
-    var pill = document.getElementById('climate-room-pill');
-    if (!pill) return;
-    var nameEl = pill.querySelector('.room-pill-name');
-    if (nameEl) nameEl.textContent = currentRoomName || '';
-  }
-
   window._climateGetTitle = updateClimateHeader;
 
   /* ---- State ---- */
@@ -81,6 +73,9 @@
     document.getElementById('climate-room-drawer').classList.toggle('open');
     document.getElementById('climate-drawer-overlay').classList.toggle('open');
   }
+
+  /* Header menu button (navigation.js) opens the room drawer */
+  window._climateToggleRooms = toggleDrawer;
   function closeDrawer() {
     document.getElementById('climate-room-drawer').classList.remove('open');
     document.getElementById('climate-drawer-overlay').classList.remove('open');
@@ -494,9 +489,7 @@
 
   /* ---- Init ---- */
   document.addEventListener('DOMContentLoaded', function () {
-    var roomPill = document.getElementById('climate-room-pill');
     var overlay = document.getElementById('climate-drawer-overlay');
-    if (roomPill) roomPill.addEventListener('click', toggleDrawer);
     if (overlay) overlay.addEventListener('click', closeDrawer);
 
     initTstatName();
@@ -512,7 +505,6 @@
     CrComLib.subscribeState('s', '961', function (val) {
       currentRoomName = val || '';
       updateClimateHeader();
-      updateRoomPill();
     });
 
     /* Initial paint + redraw on resize / theme change */

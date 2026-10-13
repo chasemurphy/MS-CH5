@@ -13,15 +13,6 @@
     if (titleEl) {
       titleEl.textContent = currentRoomName ? currentRoomName + ' Lighting' : 'Lighting';
     }
-    updateRoomPill();
-  }
-
-  /* Floating room pill — shows current room name on phone, opens drawer on tap */
-  function updateRoomPill() {
-    var pill = document.getElementById('lighting-room-pill');
-    if (!pill) return;
-    var nameEl = pill.querySelector('.room-pill-name');
-    if (nameEl) nameEl.textContent = currentRoomName || '';
   }
 
   window._lightingGetTitle = updateLightingHeader;
@@ -30,6 +21,9 @@
     document.getElementById('lighting-room-drawer').classList.toggle('open');
     document.getElementById('lighting-drawer-overlay').classList.toggle('open');
   }
+
+  /* Header menu button (navigation.js) opens the room drawer */
+  window._lightingToggleRooms = toggleDrawer;
 
   function closeDrawer() {
     document.getElementById('lighting-room-drawer').classList.remove('open');
@@ -298,10 +292,6 @@
     var overlay = document.getElementById('lighting-drawer-overlay');
     if (roomToggle) roomToggle.addEventListener('click', toggleDrawer);
     if (overlay) overlay.addEventListener('click', closeDrawer);
-
-    /* Floating room pill — opens drawer on phone */
-    var roomPill = document.getElementById('lighting-room-pill');
-    if (roomPill) roomPill.addEventListener('click', toggleDrawer);
 
     /* Scene panel toggle (legacy) */
     var sceneToggle = document.getElementById('lighting-scene-toggle');

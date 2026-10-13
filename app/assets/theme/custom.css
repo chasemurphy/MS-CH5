@@ -153,7 +153,7 @@ body {
   z-index: 100;
 }
 @media (max-width: 899px) {
-  #header-bar { padding: 0 56px 0 52px; }
+  #header-bar { padding: 0 52px; }
 }
 
 #header-title {
@@ -181,39 +181,28 @@ body {
   min-height: 0 !important;
 }
 
-/* Header nav button (Home / back) */
-.header-nav-btn {
+/* Header room menu (phone) — opens the active page's room drawer.
+   TSW: rooms are a persistent sidebar, so the button isn't needed. */
+.header-rooms-btn {
   position: absolute;
   left: 0;
   top: 0;
-  height: 100%;
-}
-
-.header-nav-btn .ch5-button--default {
-  background-color: transparent;
-  border: none;
-  color: var(--accent);
-  height: 100%;
-}
-
-.header-nav-btn .ch5-button--default .cb-btn {
-  background-color: transparent;
-  border: none;
-  padding: 0 24px;
+  width: 52px;
   height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
-}
-
-.header-nav-btn .ch5-button--default .ch5-button--icon {
+  background: transparent;
+  border: none;
   color: var(--accent);
-  font-size: 1.6rem;
+  font-size: 1.35rem;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
-
-.header-nav-btn .ch5-button--default.ch5-button--pressed .ch5-button--icon,
-.header-nav-btn .ch5-button--default.ch5-button--pressed .ch5-button--label {
-  color: var(--accent-pressed);
+.header-rooms-btn:active { color: var(--accent-pressed); }
+@media (min-width: 900px) {
+  .header-rooms-btn { display: none; }
 }
 
 .hidden {
@@ -302,9 +291,11 @@ body {
   --ch5-media-player--default-track-info-text-color: var(--text);
   --ch5-media-player--default-provider-text-color: var(--text-muted, var(--icon-muted));
   --ch5-media-player--default-progressbar-time-color: var(--text-muted, var(--icon-muted));
-  --ch5-media-player--progressbar-background-color: var(--surface-secondary);
-  --ch5-media-player--progressbar-track-color: var(--accent);
-  --ch5-media-player--default-progressbar-color: var(--surface-secondary);
+  /* Progress bar: "background" is the played fill (and the thumb), "track"
+     is the unplayed remainder — fills solid brass as the track plays */
+  --ch5-media-player--progressbar-background-color: var(--accent);
+  --ch5-media-player--progressbar-track-color: rgba(var(--accent-rgb), 0.22);
+  --ch5-media-player--default-progressbar-color: rgba(var(--accent-rgb), 0.22);
   --ch5-media-player--loading-indicator-color: var(--accent);
   --ch5-media-player--player-name-background-color: var(--surface-secondary);
   --ch5-media-player--border-color: var(--border-accent);
@@ -323,6 +314,8 @@ body {
 
 /* =========================================================
    Bottom Navigation Bar
+   Home pinned at the left; systems in a track that swipes sideways
+   when they don't all fit (phone). On TSW they all fit and spread out.
    ========================================================= */
 #bottom-nav {
   position: fixed;
@@ -333,8 +326,7 @@ body {
   background: var(--chrome-nav);
   border-top: 1px solid var(--accent-dim);
   display: flex;
-  align-items: center;
-  justify-content: space-around;
+  align-items: stretch;
   z-index: 100;
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
@@ -342,12 +334,57 @@ body {
 
 #bottom-nav.hidden { display: none; }
 
+/* Home — pinned, with a hairline divider before the systems */
+.bnav-home {
+  flex: 0 0 64px;
+  position: relative;
+}
+.bnav-home::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 14px;
+  bottom: 14px;
+  width: 1px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* Systems track — items grow to share the width, but never below their
+   basis, so extra systems overflow and the track scrolls */
+.bnav-track {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.bnav-track::-webkit-scrollbar { display: none; }
+.bnav-track .bnav-item { flex: 1 0 72px; }
+
+/* Fade the edge(s) with more systems past them (navigation.js sets these) */
+.bnav-track.more-right {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent);
+          mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent);
+}
+.bnav-track.more-left {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 44px);
+          mask-image: linear-gradient(to right, transparent, #000 44px);
+}
+.bnav-track.more-left.more-right {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 44px, #000 calc(100% - 44px), transparent);
+          mask-image: linear-gradient(to right, transparent, #000 44px, #000 calc(100% - 44px), transparent);
+}
+
 .bnav-item {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 3px;
-  padding: 0 8px;
+  padding: 0 4px;
   cursor: pointer;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
@@ -387,7 +424,10 @@ body {
   #bottom-nav {
     height: 72px;
   }
-  .bnav-item { gap: 4px; padding: 0 12px; }
+  .bnav-item { gap: 4px; }
+  .bnav-home { flex-basis: 96px; }
+  .bnav-home::after { top: 18px; bottom: 18px; }
+  .bnav-track .bnav-item { flex-basis: 96px; }
   .bnav-icon { font-size: 20px; }
   .bnav-label { font-size: 10px; }
 }
@@ -1762,10 +1802,10 @@ html[data-theme="dark"] .lighting-bottom-bar .bar-btn {
 
 /* =========================================================
    Lighting Page — New layout (Phase C, Pass 2)
-   - Phone: scenes promoted to top of page (4-col grid), floating
-     room pill at bottom-left, dual bottom bar dropped.
+   - Phone: scenes promoted to top of page (4-col grid), rooms open
+     from the header menu button, dual bottom bar dropped.
    - TSW:   persistent left sidebar (drawer) + persistent right
-     scene panel; floating pill hidden.
+     scene panel.
    ========================================================= */
 
 /* Hide the legacy dual bottom bar in all viewports */
@@ -1818,7 +1858,7 @@ html[data-theme="dark"] .lighting-bottom-bar .bar-btn {
 
 #page-lighting .lighting-load-grid {
   order: 1;
-  padding: 12px 14px 92px; /* extra bottom padding for floating pill */
+  padding: 12px 14px 16px;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
@@ -1896,8 +1936,9 @@ html[data-theme="dark"] .load-dial-track {
   color: var(--accent);
 }
 
-/* Floating room pill (phone only) — sits above the 60px bottom nav.
-   Leading hamburger glyph signals "tap to open the room list". */
+/* Floating drawer pill (phone only) — sits above the 60px bottom nav.
+   Rooms now open from the header menu button; the only user left is
+   AV's Sources pill (.room-pill-right below). */
 .room-pill {
   position: absolute;
   left: 16px;
@@ -2063,7 +2104,7 @@ html[data-theme="dark"] .room-pill {
     gap: 12px;
   }
 
-  /* Floating pill is hidden on TSW (drawer is always visible) */
+  /* Floating pills are hidden on TSW (drawers are always visible) */
   .room-pill { display: none !important; }
 
   /* TSW load card sizing — tighter so cards don't dwarf sidebars */
@@ -2282,39 +2323,6 @@ html[data-theme="dark"] .room-pill {
   letter-spacing: 0.06em;
 }
 
-.music-vol-arc {
-  width: 64px;
-  height: 64px;
-  flex-shrink: 0;
-}
-.music-vol-arc-bg {
-  fill: none;
-  stroke: rgba(var(--accent-rgb), 0.08);
-  stroke-width: 3;
-}
-.music-vol-arc-fg {
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 3;
-  stroke-linecap: round;
-  transform: rotate(-90deg);
-  transform-origin: 50% 50%;
-  transition: stroke-dashoffset 0.18s ease;
-  filter: drop-shadow(0 0 4px rgba(var(--accent-rgb), 0.4));
-}
-.music-vol-arc.muted .music-vol-arc-fg { stroke: var(--text-muted); filter: none; }
-.music-vol-arc-num {
-  font-family: var(--font-display);
-  font-size: 14px;
-  font-weight: 700;
-  fill: var(--accent);
-}
-.music-vol-arc-lbl {
-  font-size: 8px;
-  fill: rgba(var(--accent-rgb), 0.5);
-  letter-spacing: 0.06em;
-}
-
 /* --- Transport row --- */
 .music-transport-row {
   display: flex;
@@ -2346,26 +2354,6 @@ html[data-theme="dark"] .room-pill {
   color: var(--accent);
   box-shadow: 0 0 0 1px rgba(var(--accent-rgb), 0.26);
 }
-.music-vol-micro-grp { display: flex; gap: 6px; }
-.music-vol-micro {
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
-  background: var(--surface-secondary);
-  border: 1px solid var(--border-accent);
-  color: var(--text-muted);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  font-size: 0.8rem;
-}
-.music-vol-micro.pressed,
-.music-vol-micro:active {
-  background: var(--accent);
-  color: var(--text-on-dark, #fff);
-  border-color: var(--accent);
-}
 
 /* --- Sources --- */
 .music-sources-label {
@@ -2387,7 +2375,7 @@ html[data-theme="dark"] .room-pill {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
-  padding-bottom: 80px; /* clear floating bottom pills */
+  padding-bottom: 16px;
   align-content: start;
 }
 .music-sources-grid::-webkit-scrollbar { width: 6px; }
@@ -2591,39 +2579,6 @@ html[data-theme="dark"] .room-pill {
 }
 html[data-theme="dark"] .music-bottom-bar .bar-btn { background: #0C0B0A; }
 
-/* --- Room Select pill (iPhone only; drawer isn't persistent on phone) --- */
-.music-room-pill {
-  position: absolute;
-  left: 16px;
-  bottom: 76px; /* clear the 60px fixed bottom-nav + 16px gap */
-  z-index: 30;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 11px 22px;
-  border-radius: 99px;
-  background: #1A1715;
-  border: 1px solid var(--accent-dim);
-  color: var(--accent);
-  font-family: var(--font-ui);
-  font-size: 0.9rem;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  cursor: pointer;
-  box-shadow: 0 4px 16px rgba(0,0,0,0.35);
-  -webkit-tap-highlight-color: transparent;
-}
-html[data-theme="dark"] .music-room-pill { background: #0C0B0A; }
-.music-room-pill > i { font-size: 0.78rem; }
-.music-room-pill-chev { font-size: 0.62rem !important; opacity: 0.85; }
-.music-room-pill:active { transform: translateY(1px); }
-@media (min-width: 900px) {
-  .music-room-pill { display: none; }
-  /* Right vol panel is persistent on TSW; header pill + drawer aren't needed */
-  #music-vol-pill { display: none !important; }
-  #music-vol-drawer { display: none !important; }
-}
-
 /* --- Media Player Panel: fills .music-main between drawer + vol panel --- */
 .music-media-panel {
   position: absolute;
@@ -2716,12 +2671,9 @@ html[data-theme="dark"] .music-room-pill { background: #0C0B0A; }
   .music-np-artist .music-np-text { font-size: 1rem; }
   .music-np-album .music-np-text { font-size: 0.88rem; }
   .music-np-station .music-np-text { font-size: 0.82rem; }
-  /* Vol arc hides when the right vol sidebar is visible (TSW) */
-  .music-vol-arc { display: none; }
 
   .music-transport-btn { width: 52px; height: 52px; font-size: 1.05rem; }
   .music-transport-grp { gap: 12px; }
-  .music-vol-micro-grp { display: none; }   /* TSW uses right vol panel */
   .music-power-compact { display: none; }   /* TSW uses right vol panel */
 
   .music-sources-grid {
@@ -2789,7 +2741,7 @@ html[data-theme="dark"] .music-room-pill { background: #0C0B0A; }
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
-  padding: 12px 14px 92px; /* extra bottom padding for floating pill */
+  padding: 12px 14px 16px;
   align-content: start;
   order: 1;
 }
@@ -3140,8 +3092,6 @@ html[data-theme="dark"] .shade-btn {
     gap: 14px;
   }
 
-  /* Floating pill is hidden on TSW */
-  #page-shades .room-pill { display: none !important; }
 
   /* TSW shade card sizing — bigger window, room for both control rows */
   #page-shades .shade-card {
@@ -4274,7 +4224,7 @@ html[data-theme="dark"] {
   #page-av .room-pill { display: none !important; }
 }
 
-/* ---- Header volume pill (tap to open drawer/rail) ---- */
+/* ---- Header volume pill (TSW — tap to open the rail) ---- */
 .av-vol-pill {
   position: absolute;
   right: 16px;
@@ -4296,15 +4246,9 @@ html[data-theme="dark"] {
   flex-shrink: 0;
   touch-action: manipulation;
 }
+/* Phone uses the always-on volume subheader instead */
 @media (max-width: 899px) {
-  .av-vol-pill {
-    right: 10px;
-    height: 34px;
-    padding: 0 10px;
-    gap: 6px;
-    font-size: 0.8rem;
-  }
-  .av-vol-pill > span { font-size: 0.9rem; min-width: 28px; }
+  .av-vol-pill { display: none !important; }
 }
 .av-vol-pill.hidden { display: none; }
 .av-vol-pill > i { color: var(--accent); font-size: 1rem; }
@@ -4334,69 +4278,82 @@ html[data-theme="dark"] {
 .av-vol-pill.open > i,
 .av-vol-pill.open > span { color: var(--chrome-bg); }
 
-/* ---- Volume drawer (iPhone) — drops from under header ---- */
-.av-vol-drawer {
-  position: absolute;
-  top: 0;
-  left: 10px;
-  right: 10px;
-  z-index: 40;
-  background: var(--chrome-bg);
-  border: 1px solid var(--border-accent);
-  border-top: none;
-  border-radius: 0 0 16px 16px;
-  padding: 14px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  transform: translateY(-110%);
-  transition: transform 0.25s ease;
-  box-shadow: 0 8px 24px rgba(0,0,0,0.35);
-}
-.av-vol-drawer.open { transform: translateY(0); }
-.av-vol-drawer-row {
+/* ---- Volume subheader (phone) — always docked under the header ----
+   Shared by Music (#music-vol-sub) and TV (#av-vol-sub). First in-flow
+   child of its page, so the page content starts below it. .muted on the
+   strip lights the mute button and dims the level. */
+.vol-sub {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  height: 52px;
+  padding: 0 12px;
+  background: var(--chrome-bg);
+  border-bottom: 1px solid var(--accent-dim);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  position: relative;
+  z-index: 5;
 }
-.av-vol-drawer-btn {
-  flex: 1;
-  height: 48px;
-  border-radius: 24px;
-  background: var(--chrome-surface);
+.vol-sub-btn {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.10);
   color: var(--text-on-dark);
-  border: 1px solid rgba(255,255,255,0.09);
-  font-size: 1.1rem;
+  font-size: 0.85rem;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
   touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.12s, color 0.12s, border-color 0.12s;
 }
-.av-vol-drawer-btn:active { background: var(--accent); color: var(--chrome-bg); }
-.av-vol-drawer-btn.muted  { background: var(--accent); color: var(--chrome-bg); }
-.av-vol-drawer-pct {
-  font-family: var(--font-display);
-  color: var(--accent);
-  font-size: 1.3rem;
-  min-width: 54px;
-  text-align: right;
-}
-.av-vol-drawer-track {
+.vol-sub-btn:active,
+.vol-sub-btn.pressed { background: var(--accent); border-color: var(--accent); color: var(--chrome-bg); }
+.vol-sub-mute { color: rgba(255, 255, 255, 0.55); }
+.vol-sub.muted .vol-sub-mute { background: var(--accent); border-color: var(--accent); color: var(--chrome-bg); }
+.vol-sub-track {
+  flex: 1;
+  min-width: 0;
   position: relative;
-  height: 10px;
-  background: rgba(255,255,255,0.1);
-  border-radius: 5px;
+  height: 6px;
+  margin: 0 4px;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 3px;
   overflow: hidden;
 }
-.av-vol-drawer-fill {
+.vol-sub-fill {
   position: absolute;
   top: 0;
   left: 0;
   bottom: 0;
   width: 0%;
   background: var(--accent);
-  transition: width 0.15s ease;
+  border-radius: 3px;
+  transition: width 0.15s ease, opacity 0.15s ease;
+}
+.vol-sub.muted .vol-sub-fill { opacity: 0.35; }
+.vol-sub-pct {
+  flex-shrink: 0;
+  min-width: 42px;
+  text-align: right;
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  color: var(--accent);
+}
+.vol-sub.muted .vol-sub-pct { opacity: 0.5; }
+
+/* TV page has the default 24px page padding — run the strip edge to edge */
+@media (max-width: 899px) {
+  #page-av { padding-top: 0; }
+  #page-av .vol-sub { margin: 0 -24px 14px; }
+}
+@media (min-width: 900px) {
+  .vol-sub { display: none; }
 }
 
 /* ---- Volume rail (TSW) — slides in from right ---- */
@@ -4468,13 +4425,11 @@ html[data-theme="dark"] {
 .av-vol-rail-btn:active { background: var(--accent); color: var(--chrome-bg); }
 .av-vol-rail-btn.muted  { background: var(--accent); color: var(--chrome-bg); }
 
-/* Form-factor gating: drawer on narrow, rail on wide */
+/* Form-factor gating: subheader on narrow, rail on wide */
 @media (max-width: 899px) {
   .av-vol-rail { display: none !important; }
 }
 @media (min-width: 900px) {
-  .av-vol-drawer { display: none !important; }
-
   /* On TSW the source panel is a persistent 240px sidebar, so a rail parked at
      right:0 slides out *behind* it and only shows as a blur through the panel's
      backdrop-filter. Dock it against the panel's left edge instead, above the
@@ -4593,8 +4548,7 @@ html[data-theme="dark"] {
    ========================================================================== */
 
 /* ---- Header button ----
-   The setup tap zone (#btn-setup) is Home-only and #music-vol-pill is
-   display:none above 900px, so on the TSW this corner is free. */
+   The setup tap zone (#btn-setup) is Home-only, so this corner is free. */
 .gvol-btn {
   position: absolute;
   right: 14px;
@@ -4626,8 +4580,6 @@ html[data-theme="dark"] {
 
 @media (max-width: 899px) {
   .gvol-btn { right: 10px; width: 34px; height: 34px; font-size: 0.9rem; }
-  /* Make room for it — the music pill is the only one that shares this corner */
-  #music-vol-pill { right: 52px; }
 }
 
 /* ---- Scrim ---- */
