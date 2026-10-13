@@ -47,6 +47,22 @@
 
   <!-- ===== Page Container ===== -->
   <main id="page-container">
+
+    <!-- Shared Media Player — the project's only <ch5-media-player>. Never moved
+         or removed; media-player-host.js lays it over #music-media-slot (Music)
+         or #av-sub-media (TV d90). Must stay first so it can drop behind the pages. -->
+    <div id="media-player-host">
+      <ch5-media-player id="media-player"
+        demoMode="false"
+        receiveStateCRPC="301"
+        sendEventCRPC="301"
+        receiveStateDeviceOffline="305"
+        receiveStateMessage="302"
+        receiveStateRefreshMediaPlayer="306"
+        receiveStatePlayerName="300">
+      </ch5-media-player>
+    </div>
+
     <div id="page-home" class="page active">
       <div class="home-content">
 
@@ -753,15 +769,8 @@
               <span class="music-media-panel-title">Media Player</span>
               <button id="music-media-close" class="music-media-close" type="button" aria-label="Close Media Player"><i class="fas fa-times"></i></button>
             </div>
-            <ch5-media-player id="media-player-v2"
-              demoMode="false"
-              receiveStateCRPC="301"
-              sendEventCRPC="301"
-              receiveStateDeviceOffline="305"
-              receiveStateMessage="302"
-              receiveStateRefreshMediaPlayer="306"
-              receiveStatePlayerName="300">
-            </ch5-media-player>
+            <!-- Slot: the shared #media-player is laid over this (media-player-host.js) -->
+            <div id="music-media-slot" class="music-media-slot"></div>
           </div>
 
         </div><!-- /.music-main -->
@@ -1455,18 +1464,9 @@
           </div>
         </div>
 
-        <!-- Media Player (d90) — full-bleed player; shares the Music page's CRPC block (300–306) -->
-        <div id="av-sub-media" class="av-subpage">
-          <ch5-media-player id="media-player-tv"
-            demoMode="false"
-            receiveStateCRPC="301"
-            sendEventCRPC="301"
-            receiveStateDeviceOffline="305"
-            receiveStateMessage="302"
-            receiveStateRefreshMediaPlayer="306"
-            receiveStatePlayerName="300">
-          </ch5-media-player>
-        </div>
+        <!-- Media Player (d90) — empty slot; the shared #media-player is laid over it
+             full-bleed (media-player-host.js), same device as the Music page -->
+        <div id="av-sub-media" class="av-subpage"></div>
 
       </div><!-- /.av-main -->
 

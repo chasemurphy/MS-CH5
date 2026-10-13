@@ -65,6 +65,7 @@ Home page joins:
 ## Key Patterns
 
 - All page HTML is inline in `app/index.html` (no dynamic loading)
+- Exactly one `<ch5-media-player>` (`#media-player` in `#media-player-host`) — Crestron allows one per project. Never move or remove it from the DOM (that resets its device registration and direct-connect state); `app/services/media-player-host.js` lays it over empty slot divs (`#music-media-slot`, `#av-sub-media`) instead
 - `app/noop.js` exists only because webpack requires an entry point
 - `scripts/archive.js` exists but is NOT used — `ch5-cli archive` is the correct tool
 - CH5 components only render in the Crestron runtime — browser preview shows unstyled elements

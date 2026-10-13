@@ -15,7 +15,7 @@
      Source icon (analog):    a41–a64  (0 or 99 = derive from name)
      Subpage type (SIMPL→):   d80 blank | d81 DirecTV | d82 Comcast
                                d83 DVD1 | d85 Kaleidescape | d87 AppleTV
-                               d90 Media Player (CRPC 300–306, shared w/ Music)
+                               d90 Media Player (shared w/ Music — media-player-host.js)
      Powered-off overlay:     d50 high → av-sub-poweredoff (overrides d80–d90)
      Trackpad (swipe/tap):    d120 up | d121 down | d122 left | d123 right
                                d124 tap/select

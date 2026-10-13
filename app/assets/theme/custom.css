@@ -256,6 +256,72 @@ body {
 }
 
 /* =========================================================
+   Shared Media Player Host
+   The project's single <ch5-media-player>, laid over #music-media-slot or
+   #av-sub-media by media-player-host.js (sets left/top/width/height).
+   Hidden with visibility, never display:none, so it keeps its width.
+   Normally above the pages (z:2); .behind drops it under them (first child
+   of #page-container, so tree order paints it first) while a drawer or
+   rail is open over it.
+   ========================================================= */
+#media-player-host {
+  position: absolute;
+  z-index: 2;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease, visibility 0s linear 0.25s;
+}
+#media-player-host.showing {
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+  transition: opacity 0.25s ease, visibility 0s;
+}
+#media-player-host.behind { z-index: 0; }
+
+#media-player-host ch5-media-player,
+#media-player-host .ch5-media-player {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  --ch5-media-player--background-color: var(--surface-primary);
+  --ch5-media-player--default-icon-color: var(--text);
+  --ch5-media-player--now-playing-icon-color: var(--text);
+  --ch5-media-player--header-icon-color: var(--text);
+  --ch5-media-player--default-mp-back-icon-color: var(--text);
+  --ch5-media-player--my-music-menu-icon-color: var(--accent);
+  --ch5-media-player--active-icon-color: #ffffff;
+  --ch5-media-player--active-icon-background-color: var(--accent);
+  --ch5-media-player--icon-button-pressed-background-color: var(--surface-secondary);
+  --ch5-media-player--header-icon-background-color: var(--surface-secondary);
+  --ch5-media-player--primary-font-color: var(--text);
+  --ch5-media-player--secondary-font-color: var(--text-muted, var(--icon-muted));
+  --ch5-media-player--default-header-text-color: var(--text);
+  --ch5-media-player--default-track-info-text-color: var(--text);
+  --ch5-media-player--default-provider-text-color: var(--text-muted, var(--icon-muted));
+  --ch5-media-player--default-progressbar-time-color: var(--text-muted, var(--icon-muted));
+  --ch5-media-player--progressbar-background-color: var(--surface-secondary);
+  --ch5-media-player--progressbar-track-color: var(--accent);
+  --ch5-media-player--default-progressbar-color: var(--surface-secondary);
+  --ch5-media-player--loading-indicator-color: var(--accent);
+  --ch5-media-player--player-name-background-color: var(--surface-secondary);
+  --ch5-media-player--border-color: var(--border-accent);
+  --ch5-media-player--default-border-color: var(--border-accent);
+  --ch5-media-player--menu-items-border-color: var(--border-accent);
+  --ch5-media-player--default-menu-items-border-color: var(--border-accent);
+  --ch5-media-player--active-menu-list-item-background-color: rgba(var(--accent-rgb), 0.1);
+  --ch5-media-player--default-album-art-placeholder-color: var(--surface-secondary);
+  --ch5-media-player--popup-font-color: var(--text);
+  --ch5-media-player--popup-border-color: var(--border-accent);
+  --ch5-media-player--popup-overlay-background-color: rgba(0, 0, 0, 0.5);
+  --ch5-media-player--popup-active-button-background-color: var(--accent);
+  --ch5-media-player--popup-active-button-color: #ffffff;
+  --ch5-media-player--popup-input-border-color: var(--border-accent);
+}
+
+/* =========================================================
    Bottom Navigation Bar
    ========================================================= */
 #bottom-nav {
@@ -673,18 +739,6 @@ html[data-theme="dark"] .home-tile.is-active {
 }
 
 #music-room-list {
-  height: 100% !important;
-}
-
-/* Media player fills its container */
-#music-player-view ch5-media-player {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-
-#music-player-view .ch5-media-player {
-  width: 100% !important;
   height: 100% !important;
 }
 
@@ -2618,13 +2672,16 @@ html[data-theme="dark"] .music-room-pill { background: #0C0B0A; }
   background: var(--surface-pressed);
   color: var(--text);
 }
-.music-media-panel ch5-media-player,
-.music-media-panel .ch5-media-player {
+/* Empty slot under the head; the shared player is laid over it */
+.music-media-slot {
   flex: 1 1 0;
   min-height: 0;
-  width: 100%;
-  overflow: hidden;
 }
+/* Player is behind the page while a drawer/rail is open over it: let it
+   show through the panel, and hide the Now Playing/Sources content the
+   opaque panel normally covers. */
+#page-music.mp-behind .music-media-panel { background: transparent; }
+#page-music.mp-behind .music-main > :not(.music-media-panel) { visibility: hidden; }
 
 /* =========================================================
    Music Page — TSW (≥ 900px)
@@ -3711,53 +3768,10 @@ html[data-theme="dark"] {
 .av-no-source i    { font-size: 2.8rem; }
 .av-no-source span { font-family: var(--font-ui); font-size: 1rem; letter-spacing: 0.04em; }
 
-/* ---- Media Player subpage (d90) — full-bleed inside .av-main ----
-   Theme vars mirror styleMediaPlayer() in app/services/music.js, which sets
-   the same values inline on the Music page's instance. Keep the two in sync. */
+/* ---- Media Player subpage (d90) — empty slot; the shared player
+   (#media-player-host) is laid over it full-bleed inside .av-main ---- */
 #av-sub-media {
   padding: 0;
-  flex-direction: column;
-}
-#av-sub-media ch5-media-player,
-#av-sub-media .ch5-media-player {
-  flex: 1 1 0;
-  min-height: 0;
-  height: 100%;
-  width: 100%;
-  overflow: hidden;
-  --ch5-media-player--background-color: var(--surface-primary);
-  --ch5-media-player--default-icon-color: var(--text);
-  --ch5-media-player--now-playing-icon-color: var(--text);
-  --ch5-media-player--header-icon-color: var(--text);
-  --ch5-media-player--default-mp-back-icon-color: var(--text);
-  --ch5-media-player--my-music-menu-icon-color: var(--accent);
-  --ch5-media-player--active-icon-color: #ffffff;
-  --ch5-media-player--active-icon-background-color: var(--accent);
-  --ch5-media-player--icon-button-pressed-background-color: var(--surface-secondary);
-  --ch5-media-player--header-icon-background-color: var(--surface-secondary);
-  --ch5-media-player--primary-font-color: var(--text);
-  --ch5-media-player--secondary-font-color: var(--text-muted, var(--icon-muted));
-  --ch5-media-player--default-header-text-color: var(--text);
-  --ch5-media-player--default-track-info-text-color: var(--text);
-  --ch5-media-player--default-provider-text-color: var(--text-muted, var(--icon-muted));
-  --ch5-media-player--default-progressbar-time-color: var(--text-muted, var(--icon-muted));
-  --ch5-media-player--progressbar-background-color: var(--surface-secondary);
-  --ch5-media-player--progressbar-track-color: var(--accent);
-  --ch5-media-player--default-progressbar-color: var(--surface-secondary);
-  --ch5-media-player--loading-indicator-color: var(--accent);
-  --ch5-media-player--player-name-background-color: var(--surface-secondary);
-  --ch5-media-player--border-color: var(--border-accent);
-  --ch5-media-player--default-border-color: var(--border-accent);
-  --ch5-media-player--menu-items-border-color: var(--border-accent);
-  --ch5-media-player--default-menu-items-border-color: var(--border-accent);
-  --ch5-media-player--active-menu-list-item-background-color: rgba(var(--accent-rgb), 0.1);
-  --ch5-media-player--default-album-art-placeholder-color: var(--surface-secondary);
-  --ch5-media-player--popup-font-color: var(--text);
-  --ch5-media-player--popup-border-color: var(--border-accent);
-  --ch5-media-player--popup-overlay-background-color: rgba(0, 0, 0, 0.5);
-  --ch5-media-player--popup-active-button-background-color: var(--accent);
-  --ch5-media-player--popup-active-button-color: #ffffff;
-  --ch5-media-player--popup-input-border-color: var(--border-accent);
 }
 
 /* ---- 3-column subpage layout (SAT / DVD) ---- */
