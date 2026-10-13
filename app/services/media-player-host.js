@@ -122,7 +122,40 @@
     }
   }
 
+  /* ---- CH5 workaround: Now Playing rebuilt every second ----
+     CH5 (2.17.3 through 2.19.1): the Now Playing view deletes empty-string
+     fields from the object it is handed, and that object is also the
+     library's "last published" copy. On the next device message
+     (ElapsedSec, ~1/s) the library diffs its data — empty fields still
+     there — against the trimmed copy, sees a change and republishes, so
+     the view rebuilds, album art included, every second. Put the deleted
+     fields back once the view has consumed the object so the copy matches
+     again. Relies on CH5's internal 'nowPlayingData' signal; drop this
+     once Crestron fixes it. */
+  var NP_VIEW_DEBOUNCE_MS = 100;  /* ch5-media-player Now Playing debounce */
+  var npRestoreTimer = null;
+
+  function guardNowPlayingRepublish() {
+    if (!window.CrComLib) return;
+    CrComLib.subscribeState('o', 'nowPlayingData', function (d) {
+      if (!d || typeof d !== 'object') return;
+      var empties = {}, any = false, k;
+      for (k in d) {
+        if (typeof d[k] === 'string' && d[k].trim() === '') { empties[k] = d[k]; any = true; }
+      }
+      clearTimeout(npRestoreTimer);
+      if (!any) return;
+      /* Same delay as the view's debounce, scheduled after it (the view
+         subscribed first), so this runs right after the view trims d */
+      npRestoreTimer = setTimeout(function () {
+        for (var f in empties) if (!(f in d)) d[f] = empties[f];
+      }, NP_VIEW_DEBOUNCE_MS);
+    });
+  }
+
   document.addEventListener('DOMContentLoaded', function () {
+    guardNowPlayingRepublish();
+
     host = el('media-player-host');
     container = el('page-container');
     if (!host || !container) return;
