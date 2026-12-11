@@ -1,0 +1,248 @@
+/*******************************************************************************************
+  SIMPL+ Module Information
+*******************************************************************************************/
+/*
+Dealer Name:  Media Systems
+System Name:  MS-CH5 Music
+Programmer:   Chase Murphy
+Comments:     Multi-zone music grouping for the MS-CH5 panel.
+              One instance per panel IPID. Design + wiring: Progress/music-grouping-plan.md
+*/
+
+/*******************************************************************************************
+  Compiler Directives
+*******************************************************************************************/
+#SYMBOL_NAME "MS Music Group v1.0"
+
+#DEFINE_CONSTANT MAX_ZONES    32
+#DEFINE_CONSTANT MAX_SOURCES  80
+#DEFINE_CONSTANT PULSE_TIME   10   // hundredths of a second (0.1s)
+
+#DEFAULT_VOLATILE                  // group is not kept across a reboot (starts at Default_Zone)
+#ENABLE_STACK_CHECKING
+
+#HELP_BEGIN
+MS Music Group v1.0
+
+The panel picks which zones are in the group; this module remembers them and
+sends every source press to all of them. The crosspoint follows one "anchor"
+zone (the one that has been in the group longest) for Now Playing, volume and
+source feedback.
+
+INPUTS
+  Power_Off          Panel d400 press. Turns off every zone in the group.
+  Zone_Toggle[1-32]  Panel d341-d372 press. Adds/removes zone N.
+  Source_Press[1-80] Panel d401-d480 press. Routes source N to every zone in the group.
+
+OUTPUTS
+  Zone_In_Group[1-32]   Checkmark feedback -> panel d341-d372.
+  Zone_Is_Anchor[1-32]  Exactly one high. Drives the crosspoint
+                        select where the old d501-d532 presses went, and the
+                        d501-d532 feedback (brass bar).
+  Zone_Route_Pulse[1-32] Pulses every time zone N is routed, even to the source it
+                        already has. Use for zone-on logic (amp on, default volume).
+  Zone_Off_Pulse[1-32]  Pulses when Power_Off covers zone N.
+  Anchor_Zone           1-32.
+  Group_Count           1-32.
+  Zone_Source[1-32]     1-80 = source, 0 = off. Wire to zone N's matrix route.
+
+PARAMETER
+  Default_Zone          1-32. Checked (and anchor) at startup, so the group is
+                        never empty. Set it to the panel's home zone.
+
+The last checked zone can't be unchecked - there is always an anchor.
+Unchecking a zone only stops it following the group; it keeps playing.
+Power_Off leaves the group as it is.
+#HELP_END
+
+/*******************************************************************************************
+  Inputs / Outputs
+*******************************************************************************************/
+DIGITAL_INPUT  Power_Off;
+DIGITAL_INPUT  _SKIP_;
+DIGITAL_INPUT  Zone_Toggle[MAX_ZONES];
+DIGITAL_INPUT  _SKIP_;
+DIGITAL_INPUT  Source_Press[MAX_SOURCES];
+
+DIGITAL_OUTPUT Zone_In_Group[MAX_ZONES];
+DIGITAL_OUTPUT _SKIP_;
+DIGITAL_OUTPUT Zone_Is_Anchor[MAX_ZONES];
+DIGITAL_OUTPUT _SKIP_;
+DIGITAL_OUTPUT Zone_Route_Pulse[MAX_ZONES];
+DIGITAL_OUTPUT _SKIP_;
+DIGITAL_OUTPUT Zone_Off_Pulse[MAX_ZONES];
+
+ANALOG_OUTPUT  Anchor_Zone;
+ANALOG_OUTPUT  Group_Count;
+ANALOG_OUTPUT  _SKIP_;
+ANALOG_OUTPUT  Zone_Source[MAX_ZONES];
+
+/*******************************************************************************************
+  Parameters
+*******************************************************************************************/
+INTEGER_PARAMETER Default_Zone;
+
+#BEGIN_PARAMETER_PROPERTIES Default_Zone
+    propValidUnits = unitDecimal;
+    propDefaultUnit = unitDecimal;
+    propBounds = 1d , 32d;
+    propDefaultValue = 1d;
+    propShortDescription = "Zone checked at startup (1-32)";
+#END_PARAMETER_PROPERTIES
+
+/*******************************************************************************************
+  Globals
+*******************************************************************************************/
+INTEGER      InGroup[MAX_ZONES];   // 1 = zone N is in the group
+LONG_INTEGER JoinSeq[MAX_ZONES];   // when zone N joined; lower = older, 0 = not in group
+LONG_INTEGER NextSeq;
+INTEGER      CurrentAnchor;        // 0 = none (only before Main runs)
+
+/*******************************************************************************************
+  Functions
+*******************************************************************************************/
+
+/* Anchor = the member that joined first. Re-run after every add/remove. */
+FUNCTION UpdateAnchor()
+{
+    INTEGER z, best, members;
+    LONG_INTEGER bestSeq;
+
+    best = 0;
+    members = 0;
+    bestSeq = 0;
+
+    FOR (z = 1 TO MAX_ZONES)
+    {
+        IF (InGroup[z])
+        {
+            members = members + 1;
+            IF ((best = 0) || (JoinSeq[z] < bestSeq))
+            {
+                best = z;
+                bestSeq = JoinSeq[z];
+            }
+        }
+    }
+
+    /* Drop the old anchor before raising the new one, so two are never high together */
+    IF (best <> CurrentAnchor)
+    {
+        IF (CurrentAnchor > 0)
+        {
+            Zone_Is_Anchor[CurrentAnchor] = 0;
+        }
+        IF (best > 0)
+        {
+            Zone_Is_Anchor[best] = 1;
+        }
+        CurrentAnchor = best;
+    }
+
+    Anchor_Zone = best;
+    Group_Count = members;
+}
+
+/* Adds zone z as the newest member */
+FUNCTION AddZone(INTEGER z)
+{
+    NextSeq = NextSeq + 1;
+    InGroup[z] = 1;
+    JoinSeq[z] = NextSeq;
+    Zone_In_Group[z] = 1;
+}
+
+/* Number of zones currently in the group */
+INTEGER_FUNCTION MemberCount()
+{
+    INTEGER z, members;
+
+    members = 0;
+    FOR (z = 1 TO MAX_ZONES)
+    {
+        IF (InGroup[z])
+        {
+            members = members + 1;
+        }
+    }
+    RETURN (members);
+}
+
+/*******************************************************************************************
+  Events
+*******************************************************************************************/
+
+PUSH Zone_Toggle
+{
+    INTEGER z;
+    z = GetLastModifiedArrayIndex();   // must be read before anything else
+
+    IF (InGroup[z])
+    {
+        /* The last zone stays checked - there is always an anchor */
+        IF (MemberCount() > 1)
+        {
+            InGroup[z] = 0;
+            JoinSeq[z] = 0;
+            Zone_In_Group[z] = 0;
+        }
+    }
+    ELSE
+    {
+        AddZone(z);
+    }
+
+    UpdateAnchor();
+}
+
+PUSH Source_Press
+{
+    INTEGER s, z;
+    s = GetLastModifiedArrayIndex();
+
+    FOR (z = 1 TO MAX_ZONES)
+    {
+        IF (InGroup[z])
+        {
+            Zone_Source[z] = s;
+            /* The pulse fires even when s is the source the zone already had,
+               so a zone turned off elsewhere still comes back on. */
+            PULSE(PULSE_TIME, Zone_Route_Pulse[z]);
+        }
+    }
+}
+
+PUSH Power_Off
+{
+    INTEGER z;
+
+    FOR (z = 1 TO MAX_ZONES)
+    {
+        IF (InGroup[z])
+        {
+            Zone_Source[z] = 0;
+            PULSE(PULSE_TIME, Zone_Off_Pulse[z]);
+        }
+    }
+}
+
+/*******************************************************************************************
+  Main
+*******************************************************************************************/
+FUNCTION Main()
+{
+    WaitForInitializationComplete();
+
+    NextSeq = 0;
+    CurrentAnchor = 0;
+
+    IF ((Default_Zone >= 1) && (Default_Zone <= MAX_ZONES))
+    {
+        AddZone(Default_Zone);
+    }
+    ELSE
+    {
+        AddZone(1);
+    }
+    UpdateAnchor();
+}

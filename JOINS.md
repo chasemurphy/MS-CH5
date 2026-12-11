@@ -20,7 +20,7 @@ Each page service overrides the header when its room-name serial updates:
 - Lighting → reads `s600`, writes `"{room} Lighting"`
 - Shades → reads `s851`, writes `"{room} Shades"`
 - Climate → reads `s961`, writes `"{room} Climate"`
-- Music → reads `s400`, writes `{room}`
+- Music → writes the anchor zone's name (from its drawer row, falling back to `s395`) plus `+N` for other grouped zones
 
 ---
 
@@ -199,53 +199,66 @@ If neither `d975` nor `d976` is high, the setpoint card is hidden (e.g. Off mode
 
 ## Music Page
 
-32 rooms on one page. Per-room join blocks use a regular stride.
+32 zones, 80 sources, one shared set of controls. Zones are **grouped**: the panel checks zones into a group, and the SIMPL+ module `simpl/MS Music Group v1.0.usp` routes every source press and Power Off to all of them. The crosspoint follows one **anchor** zone (the one checked first) for Now Playing, source feedback and volume. Design and step-by-step wiring: `Progress/music-grouping-plan.md`.
 
-### Per-Room Pattern — Room N (1-indexed)
-
-```
-digital base = 400 + (N-1)*10 + 1      (Room 1 = 401, Room 2 = 411, … Room 32 = 711)
-analog       = 400 + N                  (Room 1 = 401, …               Room 32 = 432)
-serial base  = 400 + (N-1)*6 + 1        (Room 1 = 401, Room 2 = 407, … Room 32 = 587)
-```
-
-| Offset from digital base | Type | Dir | Purpose |
-|--------------------------|------|-----|---------|
-| +0…+4 | b | ↔ | Source 1–5 press + selected fb |
-| +5 | b | → | Volume up (hold) |
-| +6 | b | → | Volume down (hold) |
-| +7 | b | → | Slider touch pulse (emits while user drags) |
-| +8 | — | — | unused |
-| +9 | b | → | Room Off (pulse) |
-
-| Analog | Type | Dir | Purpose |
-|--------|------|-----|---------|
-| base | n | ↔ | Volume level 0–65535 |
-
-| Offset from serial base | Type | Dir | Purpose |
-|-------------------------|------|-----|---------|
-| +0 | s | ← | Room name |
-| +1…+5 | s | ← | Source 1–5 name |
-
-### Worked Examples
-
-Room 1 (Kitchen):
-- Source 1–5 press: `d401–d405` · slider touch: `d408` · off: `d410` · vol up/down: `d406/d407`
-- Volume analog: `n401`
-- Room name: `s401` · Source 1–5 names: `s402–s406`
-
-Room 32:
-- Source 1–5 press: `d711–d715` · slider touch: `d718` · off: `d720` · vol up/down: `d716/d717`
-- Volume analog: `n432`
-- Room name: `s587` · Source 1–5 names: `s588–s592`
-
-### Music — Global
+### Zones (32) — Zone N = 1…32
 
 | Type | # | Dir | Purpose |
 |------|----|-----|---------|
-| b | 301 | → | Media player panel toggle |
-| b | 400 | → | Master All-Off (pulse) |
-| s | 400 | ← | Current-room/zone name for header title |
+| b | 341–372 | ↔ | Group toggle (pulse) + in-group fb (checkmark) → module `Zone_Toggle[N]` / `Zone_In_Group[N]` |
+| b | 501–532 | ← | Anchor fb (brass bar) ← module `Zone_Is_Anchor[N]`. The panel no longer pulses these |
+| s | 401–432 | ← | Zone name (empty = row hidden) |
+| s | 341–372 | ← | Zone's current source name (drawer subtext; empty = "— off —") |
+| b | 581–612 | ← | Zone-on fb (drawer dot) |
+| n | 401–432 | ← | Zone volume (drawer readout) |
+
+### Sources (80)
+
+| Type | # | Dir | Purpose |
+|------|----|-----|---------|
+| b | 401–480 | ↔ | Press → module `Source_Press[N]` (whole group). Fb = anchor's current source, from the crosspoint |
+| s | 451–530 | ← | Source name |
+| b | 1701–1780 | ← | Source visible (high = show button) |
+
+### Anchor controls (through the crosspoint)
+
+| Type | # | Dir | Purpose |
+|------|----|-----|---------|
+| s | 395 | ← | Anchor zone name (header falls back to this) |
+| s | 396 | ← | Anchor source name |
+| n | 400 | ← | Anchor volume |
+| b | 391 / 392 | → | Volume up / down (hold) |
+| b | 393 | ↔ | Mute (pulse + fb) |
+| b | 400 | ↔ | Power Off: press → module `Power_Off` (whole group); fb from the crosspoint |
+| b | 381 / 382 / 383 | ↔ | Play / Pause / Next (Play and Pause have fb) |
+| b | 395 | ← | Now Playing card visible |
+| s | 380 | ← | Artwork URL |
+| s | 381 / 382 / 383 / 384 | ← | Station / Artist / Album / Title |
+| b | 301 | → | Media player panel open (level) |
+| b | 307 | → | Media player can't register (pulse): has its tag but no Crpc.Register reply ever came back, 6s after the tag, repeats every 30s. No SIMPL action yet (the Object Router has no refresh input; re-selecting the source doesn't help). Do NOT loop to d306: a refresh tears down the player's session |
+| b | 308 | ← | TEMP: media player debug readout visible while high (`zz-mpdebug.js`, not committed) |
+
+### Global Volume rail (all zones that are on)
+
+| Type | # | Dir | Purpose |
+|------|----|-----|---------|
+| n | 451–482 | → | Per-zone level set |
+| b | 541–572 | ↔ | Per-zone mute (toggle + fb) |
+| b | 619 | → | All zones off |
+
+### SIMPL+ module — `MS Music Group v1.0` (one per panel IPID)
+
+| Module signal | Wire to |
+|---|---|
+| `Zone_Toggle[1–32]` / `Zone_In_Group[1–32]` | Panel d341–d372 press / fb |
+| `Source_Press[1–80]` | Panel d401–d480 press (take these **off** the crosspoint; keep the fb on it) |
+| `Power_Off` | Panel d400 press (off the crosspoint; fb stays) |
+| `Zone_Is_Anchor[1–32]` | Wherever the old d501–d532 presses went (crosspoint select / interlock), plus d501–d532 fb |
+| `Zone_Source[1–32]` | Zone N's matrix route analog (1–80 = source, 0 = off) |
+| `Zone_Route_Pulse[1–32]` | Zone N's "on" logic. Fires on every route, even to the same source |
+| `Zone_Off_Pulse[1–32]` | Zone N's off logic |
+| `Anchor_Zone`, `Group_Count` | Optional (debugger / other logic) |
+| `Default_Zone` (parameter) | The panel's home zone, 1–32. Checked at startup; the group is never empty |
 
 ---
 
@@ -254,5 +267,5 @@ Room 32:
 - **Pulse** presses are single-clock high then low. Any "selected fb" on the same join is SIMPL's latch after processing the command.
 - **Hold** presses stay high while the user is pressing and go low on release (pointer-up / pointer-leave). Wire these to your ramp / analog-step logic.
 - **Slider analogs** are bidirectional. Panel sends user drags; SIMPL should send back the current hardware state so the slider tracks external changes. Panel also pulses the `+7` slider-touch join while the user is dragging — use this to gate feedback so the slider doesn't fight the user.
-- **Room drawers** are crosspoint switches. The panel pulses a select join; SIMPL routes that room's state onto the page's shared joins (e.g. load levels, shade positions, thermostat values). This is why the number of "load cards" / "shade cards" / "mode buttons" on the panel is fixed — SIMPL decides what each one controls.
+- **Room drawers** are crosspoint switches (except Music, which groups zones through the `MS Music Group` module; see above). The panel pulses a select join; SIMPL routes that room's state onto the page's shared joins (e.g. load levels, shade positions, thermostat values). This is why the number of "load cards" / "shade cards" / "mode buttons" on the panel is fixed — SIMPL decides what each one controls.
 - **Show/visible** joins hide drawer rows SIMPL doesn't want exposed in the current project. If every row should be visible, just tie them high.

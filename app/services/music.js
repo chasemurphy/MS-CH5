@@ -1,21 +1,27 @@
 /* =========================================================
-   Music Page — Single-active-zone audio
+   Music Page — Grouped zones
    ---------------------------------------------------------
+   The panel checks zones into a group; the SIMPL+ "MS Music Group"
+   module routes every source press / Power Off to all of them. The
+   crosspoint follows one anchor zone (first checked) for Now Playing,
+   source fb and volume. See Progress/music-grouping-plan.md.
+
    Joins:
      Active zone name      s395
      Active source name    s396
-     Zone select+fb (32)   d501–d532
+     Zone group toggle(32) d341–d372    (pulse; fb = checked)
+     Anchor zone fb (32)   d501–d532    (fb only — panel no longer pulses)
      Zone names (32)       s401–s432
      Zone source names(32) s341–s372    (per-zone active source — drawer subtext)
      Zone-on feedback (32) d581–d612
      Per-zone vol fb (32)  a401–a432    (drawer-only display)
-     Source select+fb (80) d401–d480
+     Source select+fb (80) d401–d480    (press → whole group; fb = anchor)
      Source names (80)     s451–s530
      Source visible (80)   d1701–d1780  (high = show; names still flow in regardless)
-     Active vol level      a400
-     Vol up / down (hold)  d391 / d392
-     Mute (toggle+fb)      d393
-     Power off (pulse+fb)  d400
+     Active vol level      a400         (anchor)
+     Vol up / down (hold)  d391 / d392  (anchor)
+     Mute (toggle+fb)      d393         (anchor)
+     Power off (pulse+fb)  d400         (press → whole group; fb = anchor)
      Now Playing strings   s381 / s382 / s383 / s384  (mapping TBD)
      Artwork URL           s380
      Now Playing visible   d395  (high = show tile, low = hide)
@@ -37,11 +43,38 @@
   var currentRoomName = '';
   var currentSourceName = '';
 
+  /* Header: "<anchor> +N" (N = other checked zones). The group is never
+     empty (module keeps the last zone checked). The anchor row's own name
+     is used over s395 — it arrives with the module's feedback, while s395
+     trails behind the crosspoint switch. */
   function updateMusicHeader() {
     var page = document.getElementById('page-music');
     if (!page || !page.classList.contains('active')) return;
     var titleEl = document.getElementById('header-title');
-    if (titleEl) titleEl.textContent = currentRoomName || 'Music';
+    if (!titleEl) return;
+
+    var count = groupCount();
+    titleEl.textContent = '';
+
+    var anchor = document.querySelector('#music-room-list .drawer-room.selected .drawer-room-name');
+    var name = (anchor && anchor.textContent) || currentRoomName || 'Music';
+
+    var nameEl = document.createElement('span');
+    nameEl.className = 'hdr-name';
+    nameEl.textContent = name;
+    titleEl.appendChild(nameEl);
+
+    if (count > 1) {
+      nameEl.classList.add('has-badge');
+      var badge = document.createElement('span');
+      badge.className = 'hdr-badge';
+      badge.textContent = '+' + (count - 1);
+      titleEl.appendChild(badge);
+    }
+  }
+
+  function groupCount() {
+    return document.querySelectorAll('#music-room-list .drawer-room.in-group').length;
   }
 
   window._musicGetTitle = updateMusicHeader;
@@ -127,26 +160,35 @@
     }
   }
 
-  /* ---- Zone drawer rows ---- */
+  /* ---- Zone drawer rows ----
+     Tap toggles the zone in/out of the group; the drawer stays open
+     until Done (phone) — on TSW it's a permanent sidebar. */
   function initRoomButtons() {
     var rooms = document.querySelectorAll('#music-room-list .drawer-room');
     for (var i = 0; i < rooms.length; i++) {
       (function (room) {
         var selectJoin = room.getAttribute('data-select');
+        var groupJoin  = room.getAttribute('data-group');
         var labelJoin  = room.getAttribute('data-label');
         var onJoin     = room.getAttribute('data-on');
         var volJoin    = room.getAttribute('data-vol');
         var srcJoin    = room.getAttribute('data-source');
 
         room.addEventListener('click', function () {
-          CrComLib.publishEvent('b', selectJoin, true);
-          CrComLib.publishEvent('b', selectJoin, false);
-          setTimeout(closeRoomDrawer, 200);
+          CrComLib.publishEvent('b', groupJoin, true);
+          CrComLib.publishEvent('b', groupJoin, false);
         });
 
-        /* select-join feedback drives the brass left-bar selection */
+        /* group feedback drives the checkmark */
+        CrComLib.subscribeState('b', groupJoin, function (val) {
+          room.classList.toggle('in-group', val === true || val === 'true');
+          updateMusicHeader();
+        });
+
+        /* anchor feedback (d501–d532) drives the brass left-bar */
         CrComLib.subscribeState('b', selectJoin, function (val) {
           room.classList.toggle('selected', val === true || val === 'true');
+          updateMusicHeader();
         });
 
         /* zone-on feedback drives the brass dot */
@@ -161,6 +203,7 @@
           var nameEl = room.querySelector('.drawer-room-name');
           if (nameEl) nameEl.textContent = val || '';
           room.classList.toggle('visible', !!(val && val.trim()));
+          if (room.classList.contains('selected')) updateMusicHeader();
         });
 
         /* small per-zone volume readout in the drawer row */
@@ -568,8 +611,10 @@
     var gvolBtn     = document.getElementById('music-gvol-btn');
     var gvolClose   = document.getElementById('music-gvol-close');
     var gvolOverlay = document.getElementById('music-gvol-overlay');
+    var drawerDone  = document.getElementById('music-drawer-done');
 
     if (roomToggle)  roomToggle.addEventListener('click', openRoomDrawer);
+    if (drawerDone)  drawerDone.addEventListener('click', closeRoomDrawer);
     if (mediaToggle) mediaToggle.addEventListener('click', toggleMediaPanel);
     if (mediaClose)  mediaClose.addEventListener('click', function () { setMediaPanelOpen(false); });
     if (nowPlaying)  nowPlaying.addEventListener('click', function () { setMediaPanelOpen(true); });

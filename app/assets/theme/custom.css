@@ -2205,6 +2205,80 @@ html[data-theme="dark"] .room-pill {
 }
 #page-music .drawer-room:not(.zone-on) .drawer-room-source { opacity: 0.4; font-style: italic; }
 
+/* --- Zone grouping ---
+   Checkmark = in the group (d341–d372). Brass left bar (.selected) = anchor,
+   the zone the page is showing. Done closes the phone drawer; TSW hides it. */
+#page-music .drawer-room.in-group { color: var(--text); }
+#page-music .drawer-room-check {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  margin-left: 6px;
+  border-radius: 99px;
+  border: 1.5px solid rgba(var(--accent-rgb), 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  color: transparent;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+#page-music .drawer-room.in-group .drawer-room-check {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #1A1715;
+}
+
+.music-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px 10px 18px;
+}
+.music-drawer-done {
+  height: 30px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 99px;
+  background: var(--accent);
+  color: #1A1715;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.music-drawer-done:active { background: var(--accent-pressed); }
+
+/* Header title while on Music: "Kitchen +4".
+   Phone: +N is a pill badge. TSW: plain text (see TSW block). */
+#header-title .hdr-name.has-badge {
+  display: inline-block;
+  max-width: calc(100% - 52px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+#header-title .hdr-badge {
+  display: inline-block;
+  position: relative;
+  top: -0.3em;
+  margin-left: 8px;
+  padding: 4px 8px;
+  border-radius: 99px;
+  background: var(--accent);
+  color: #1A1715;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.02em;
+}
+
 /* --- Content row: main + right vol panel (TSW) --- */
 .music-content-row {
   flex: 1;
@@ -2658,6 +2732,26 @@ html[data-theme="dark"] .music-bottom-bar .bar-btn { background: #0C0B0A; }
   #page-music .drawer-header { font-size: 11px; padding: 22px 20px 14px; }
   #page-music .drawer-room { font-size: 17px; padding: 16px 20px; gap: 12px; }
   #page-music .drawer-room-icon { width: 8px; height: 8px; }
+  #page-music .drawer-room-check { width: 26px; height: 26px; font-size: 13px; }
+  .music-drawer-done { display: none; }   /* sidebar is permanent */
+
+  /* +N reads as part of the title on TSW, not a pill */
+  #header-title .hdr-name.has-badge { max-width: calc(100% - 2.2em); }
+  #header-title .hdr-badge {
+    top: 0;
+    margin-left: 0.25em;
+    padding: 0;
+    border-radius: 0;
+    background: none;
+    color: var(--accent);
+    font-family: var(--font-display);
+    font-size: inherit;
+    font-weight: 700;
+    line-height: inherit;
+    letter-spacing: 0.005em;
+    opacity: 0.6;
+    vertical-align: bottom;
+  }
 
   /* Make space at left for the sidebar */
   .music-content-row { padding-left: 280px; }
