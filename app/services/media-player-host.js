@@ -22,6 +22,9 @@
    Joins (on the element in index.html — SIMPL wiring unchanged):
      s300 player name | s301 CRPC | s302 message
      d305 device offline | d306 refresh
+   Sent by this file:
+     d307 refresh request (pulse) — player stuck unregistered; see
+          watchRegistration()
    ========================================================= */
 (function () {
   'use strict';
@@ -153,8 +156,51 @@
     });
   }
 
+  /* ---- Registration watchdog: tell SIMPL the player can't register (d307) ----
+     The Object Router silently drops a panel's Crpc.Register when it isn't
+     ready for that panel: always for a few seconds at startup, before the
+     driver is up, and on the TS-1070 after page reloads, for minutes (17 to
+     105 Registers, no reply) until the CP4 or panel reboots.
+     "Stuck" = the player has its tag (s302) but no Register reply has ever
+     come back. CH5's firstRegisterRequest stays true until the first reply
+     is processed. Once a reply has come back, instanceName can legitimately
+     stay empty while the direct connection is set up, and that must not
+     count. Pulses d307 after REFRESH_REQ_FIRST_MS stuck, then every
+     REFRESH_REQ_REPEAT_MS. The Object Router has no refresh input, so d307
+     has no SIMPL action yet. Never loop it back to d306: a d306 refresh
+     tears down the player's session. Reads CH5 internals (myMP,
+     firstRegisterRequest). */
+  var REFRESH_REQ_JOIN = '307';
+  var REFRESH_REQ_FIRST_MS = 6000;
+  var REFRESH_REQ_REPEAT_MS = 30000;
+
+  function watchRegistration() {
+    var player = el('media-player');
+    if (!window.CrComLib || !player) return;
+    var stuckSince = 0, lastRequest = 0, requests = 0;
+
+    setInterval(function () {
+      var lib = player.musicPlayerLibInstance;
+      var mp = lib && lib.myMP;
+      var now = Date.now();
+      if (!mp || !mp.tag || mp.instanceName || lib.firstRegisterRequest === false) {
+        stuckSince = 0;
+        return;
+      }
+      if (!stuckSince) stuckSince = now;
+      if (now - stuckSince < REFRESH_REQ_FIRST_MS) return;
+      if (lastRequest && now - lastRequest < REFRESH_REQ_REPEAT_MS) return;
+      lastRequest = now;
+      /* Outgoing joins can't be observed in the page; this count can */
+      player.setAttribute('data-refresh-requests', String(++requests));
+      CrComLib.publishEvent('b', REFRESH_REQ_JOIN, true);
+      setTimeout(function () { CrComLib.publishEvent('b', REFRESH_REQ_JOIN, false); }, 100);
+    }, 1000);
+  }
+
   document.addEventListener('DOMContentLoaded', function () {
     guardNowPlayingRepublish();
+    watchRegistration();
 
     host = el('media-player-host');
     container = el('page-container');

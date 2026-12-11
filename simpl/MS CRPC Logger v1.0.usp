@@ -1,0 +1,399 @@
+/*******************************************************************************************
+  SIMPL+ Module Information
+*******************************************************************************************/
+/*
+Dealer Name:  Media Systems
+System Name:  MS-CH5 Music
+Programmer:   Chase Murphy
+Comments:     Debug tool. Logs the Media Player CRPC conversation (panel <-> router <->
+              driver) to a text file in the processor's html folder, readable in a
+              browser. Not for production programs.
+*/
+
+/*******************************************************************************************
+  Compiler Directives
+*******************************************************************************************/
+#SYMBOL_NAME "MS CRPC Logger v1.0"
+
+#DEFINE_CONSTANT BUF_SIZE    8192     // per CRPC buffer input
+#DEFINE_CONSTANT QUEUE_MAX   30000    // lines waiting to be written
+#DEFINE_CONSTANT LINE_SIZE   8300     // one formatted line: BUF_SIZE + timestamp/prefix
+
+#DEFINE_CONSTANT DIR_P2R     1
+#DEFINE_CONSTANT DIR_R2P     2
+#DEFINE_CONSTANT DIR_R2D     3
+#DEFINE_CONSTANT DIR_D2R     4
+#DEFINE_CONSTANT DIR_MSG     5
+#DEFINE_CONSTANT DIR_DIG     6
+#DEFINE_CONSTANT DIR_MARK    7
+#DEFINE_CONSTANT DIR_LOG     8
+
+#DEFAULT_VOLATILE
+#ENABLE_STACK_CHECKING
+
+#HELP_BEGIN
+MS CRPC Logger v1.0
+
+Appends every CRPC message on the wired signals to a text file, one line per
+message as it arrives:
+
+  10:51:48 #12 P>R 201e00c4{"jsonrpc":"2.0","id":..,"method":"Crpc.Register",...}
+
+  P>R   panel  -> router   (the panel's s301 output)
+  R>P   router -> panel    (what the router sends to the panel's s301)
+  R>D   router -> driver   (CRPC to the media player module)
+  D>R   driver -> router   (CRPC from the media player module)
+  MSG   Message$ (s302)    DIG  digital changes    MARK  Bookmark$
+  LOG   logger start / clear / full notices
+
+Raw frames are logged as received, 8-char header included (2 + tag + c/e +
+hex length), so nothing is re-assembled or lost. Wire only the signals you
+have; unconnected inputs are simply never logged.
+
+INPUTS
+  Enable             High = log. Tie to 1 to log from startup.
+  Clear_Log          Pulse to empty the file and start again.
+  Panel_Online       The panel's online feedback (logs online/offline).
+  Device_Offline     The panel's d305 (Media Player offline).
+  Refresh            The panel's d306 (Media Player refresh).
+  Message$           The panel's s302 (Media Player message).
+  Bookmark$          Any text - written as a MARK line (e.g. "reloaded project").
+  Panel_To_Router$   } CRPC serial signals. These are BUFFER inputs so
+  Router_To_Panel$   } bursts are never dropped.
+  Router_To_Driver$  }
+  Driver_To_Router$  }
+
+OUTPUTS
+  Status$            Where it's logging, or what went wrong.
+  Log_KB             KB written this session.
+  Lines_Dropped      Lines skipped because the write queue was full.
+
+PARAMETERS
+  File_Name          Default \html\crpc_log.txt (the processor's web folder).
+                     Open it in a browser from the processor, or pull it with
+                     Toolbox File Manager.
+  Max_KB             Stops logging once this much has been written this
+                     session (a notice line is written). Clear_Log resets it.
+#HELP_END
+
+/*******************************************************************************************
+  Inputs / Outputs
+*******************************************************************************************/
+DIGITAL_INPUT  Enable;
+DIGITAL_INPUT  Clear_Log;
+DIGITAL_INPUT  _SKIP_;
+DIGITAL_INPUT  Panel_Online;
+DIGITAL_INPUT  Device_Offline;
+DIGITAL_INPUT  Refresh;
+
+STRING_INPUT   Message$[1024];
+STRING_INPUT   Bookmark$[255];
+
+BUFFER_INPUT   Panel_To_Router$[BUF_SIZE];
+BUFFER_INPUT   Router_To_Panel$[BUF_SIZE];
+BUFFER_INPUT   Router_To_Driver$[BUF_SIZE];
+BUFFER_INPUT   Driver_To_Router$[BUF_SIZE];
+
+STRING_OUTPUT  Status$;
+ANALOG_OUTPUT  Log_KB;
+ANALOG_OUTPUT  Lines_Dropped;
+
+/*******************************************************************************************
+  Parameters
+*******************************************************************************************/
+STRING_PARAMETER  File_Name[100];
+INTEGER_PARAMETER Max_KB;
+
+#BEGIN_PARAMETER_PROPERTIES File_Name
+    propDefaultValue = "\\html\\crpc_log.txt";
+    propShortDescription = "Log file path";
+#END_PARAMETER_PROPERTIES
+
+#BEGIN_PARAMETER_PROPERTIES Max_KB
+    propValidUnits = unitDecimal;
+    propDefaultUnit = unitDecimal;
+    propBounds = 16d , 60000d;
+    propDefaultValue = 4096d;
+    propShortDescription = "Stop after this many KB per session";
+#END_PARAMETER_PROPERTIES
+
+/*******************************************************************************************
+  Globals
+*******************************************************************************************/
+STRING       DirName[8][5];
+STRING       LogFile[100];
+STRING       Queue[QUEUE_MAX];     // formatted lines waiting for the writer
+STRING       Chunk[QUEUE_MAX];     // what the writer is writing now
+INTEGER      Writing;              // 1 while a writer loop is running
+INTEGER      Full;                 // 1 once Max_KB is reached
+INTEGER      Seq;                  // line number (wraps at 65535)
+INTEGER      Dropped;
+LONG_INTEGER BytesWritten;
+LONG_INTEGER MaxBytes;
+
+/*******************************************************************************************
+  Functions
+*******************************************************************************************/
+
+/* Appends s to the log file. Opens and closes each time so the file is always
+   complete when someone reads it. */
+FUNCTION AppendToFile(STRING s)
+{
+    SIGNED_INTEGER h, n;
+
+    StartFileOperations();
+    h = FileOpen(LogFile, _O_WRONLY | _O_CREAT | _O_APPEND | _O_BINARY);
+    IF (h >= 0)
+    {
+        n = FileWrite(h, s, Len(s));
+        IF (n >= 0)
+        {
+            BytesWritten = BytesWritten + n;
+        }
+        ELSE
+        {
+            Status$ = "Write failed on " + LogFile + " (error -" + ItoA(0 - n) + ")";
+        }
+        FileClose(h);
+    }
+    ELSE
+    {
+        Status$ = "Can't open " + LogFile + " (error -" + ItoA(0 - h) + ")";
+    }
+    EndFileOperations();
+
+    Log_KB = LowWord(BytesWritten / 1024);
+}
+
+/* Writes one queued chunk, or the "log full" notice once Max_KB is reached */
+FUNCTION WriteChunk(STRING s)
+{
+    STRING notice[120];
+
+    IF (Full)
+    {
+        RETURN;
+    }
+
+    IF ((BytesWritten + Len(s)) > MaxBytes)
+    {
+        Full = 1;
+        notice = Time() + " === log full (Max_KB) - pulse Clear_Log to start again ===\r\n";
+        AppendToFile(notice);
+        Status$ = "Log full - pulse Clear_Log";
+        RETURN;
+    }
+
+    AppendToFile(s);
+}
+
+/* Formats and queues one line. Only one writer loop runs at a time: file I/O
+   yields, so lines that arrive meanwhile join the queue and the running loop
+   picks them up. The flag is checked and set with no yield in between. */
+FUNCTION QueueRaw(INTEGER dir, STRING data)
+{
+    STRING line[LINE_SIZE];
+
+    IF (Seq = 65535)
+    {
+        Seq = 0;
+    }
+    Seq = Seq + 1;
+    line = Time() + " #" + ItoA(Seq) + " " + DirName[dir] + " " + data + "\r\n";
+
+    IF ((Len(Queue) + Len(line)) > QUEUE_MAX)
+    {
+        Dropped = Dropped + 1;
+        Lines_Dropped = Dropped;
+        RETURN;
+    }
+    Queue = Queue + line;
+
+    IF (Writing)
+    {
+        RETURN;
+    }
+    Writing = 1;
+    WHILE (Len(Queue) > 0)
+    {
+        Chunk = Queue;
+        Queue = "";
+        WriteChunk(Chunk);
+    }
+    Writing = 0;
+}
+
+/* Queues a line only while Enable is high */
+FUNCTION QueueLine(INTEGER dir, STRING data)
+{
+    IF (Enable)
+    {
+        QueueRaw(dir, data);
+    }
+}
+
+/* Logs a digital change as "name=0/1" */
+FUNCTION LogDigital(STRING name, INTEGER value)
+{
+    STRING s[64];
+
+    s = name + "=" + ItoA(value);
+    QueueLine(DIR_DIG, s);
+}
+
+/*******************************************************************************************
+  Events
+*******************************************************************************************/
+
+THREADSAFE CHANGE Panel_To_Router$
+{
+    STRING s[BUF_SIZE];
+
+    WHILE (Len(Panel_To_Router$) > 0)
+    {
+        s = RemoveByLength(Len(Panel_To_Router$), Panel_To_Router$);
+        QueueLine(DIR_P2R, s);
+    }
+}
+
+THREADSAFE CHANGE Router_To_Panel$
+{
+    STRING s[BUF_SIZE];
+
+    WHILE (Len(Router_To_Panel$) > 0)
+    {
+        s = RemoveByLength(Len(Router_To_Panel$), Router_To_Panel$);
+        QueueLine(DIR_R2P, s);
+    }
+}
+
+THREADSAFE CHANGE Router_To_Driver$
+{
+    STRING s[BUF_SIZE];
+
+    WHILE (Len(Router_To_Driver$) > 0)
+    {
+        s = RemoveByLength(Len(Router_To_Driver$), Router_To_Driver$);
+        QueueLine(DIR_R2D, s);
+    }
+}
+
+THREADSAFE CHANGE Driver_To_Router$
+{
+    STRING s[BUF_SIZE];
+
+    WHILE (Len(Driver_To_Router$) > 0)
+    {
+        s = RemoveByLength(Len(Driver_To_Router$), Driver_To_Router$);
+        QueueLine(DIR_D2R, s);
+    }
+}
+
+CHANGE Message$
+{
+    STRING s[1024];
+
+    s = Message$;
+    QueueLine(DIR_MSG, s);
+}
+
+CHANGE Bookmark$
+{
+    STRING s[255];
+
+    s = Bookmark$;
+    QueueLine(DIR_MARK, s);
+}
+
+PUSH Panel_Online     { LogDigital("panel online", 1); }
+RELEASE Panel_Online  { LogDigital("panel online", 0); }
+PUSH Device_Offline   { LogDigital("d305 device offline", 1); }
+RELEASE Device_Offline { LogDigital("d305 device offline", 0); }
+PUSH Refresh          { LogDigital("d306 refresh", 1); }
+RELEASE Refresh       { LogDigital("d306 refresh", 0); }
+
+PUSH Enable
+{
+    STRING s[80];
+
+    s = "=== logging on " + Date(1) + " ===";
+    QueueRaw(DIR_LOG, s);
+}
+
+RELEASE Enable
+{
+    STRING s[80];
+
+    s = "=== logging off ===";
+    QueueRaw(DIR_LOG, s);
+}
+
+PUSH Clear_Log
+{
+    SIGNED_INTEGER h;
+    STRING s[200];
+
+    StartFileOperations();
+    h = FileOpen(LogFile, _O_WRONLY | _O_CREAT | _O_TRUNC | _O_BINARY);
+    IF (h >= 0)
+    {
+        FileClose(h);
+    }
+    EndFileOperations();
+
+    Queue = "";
+    BytesWritten = 0;
+    Full = 0;
+    Seq = 0;
+    Dropped = 0;
+    Log_KB = 0;
+    Lines_Dropped = 0;
+
+    s = "=== log cleared " + Date(1) + " ===";
+    QueueRaw(DIR_LOG, s);
+    Status$ = "Logging to " + LogFile;
+}
+
+/*******************************************************************************************
+  Main
+*******************************************************************************************/
+FUNCTION Main()
+{
+    STRING s[200];
+
+    WaitForInitializationComplete();
+
+    DirName[DIR_P2R]  = "P>R";
+    DirName[DIR_R2P]  = "R>P";
+    DirName[DIR_R2D]  = "R>D";
+    DirName[DIR_D2R]  = "D>R";
+    DirName[DIR_MSG]  = "MSG";
+    DirName[DIR_DIG]  = "DIG";
+    DirName[DIR_MARK] = "MARK";
+    DirName[DIR_LOG]  = "LOG";
+
+    LogFile = File_Name;
+    IF (Len(LogFile) = 0)
+    {
+        LogFile = "\\html\\crpc_log.txt";
+    }
+
+    MaxBytes = Max_KB;
+    IF (MaxBytes = 0)
+    {
+        MaxBytes = 4096;
+    }
+    MaxBytes = MaxBytes * 1024;
+
+    Writing = 0;
+    Full = 0;
+    Seq = 0;
+    Dropped = 0;
+    BytesWritten = 0;
+    Queue = "";
+
+    /* Always written, so the file exists in the html folder from startup */
+    s = "=== MS CRPC Logger started " + Date(1) + " - " + LogFile + " ===";
+    QueueRaw(DIR_LOG, s);
+    Status$ = "Logging to " + LogFile;
+}
