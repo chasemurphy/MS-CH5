@@ -143,6 +143,9 @@
     }
 
     updateBottomNav(name);
+
+    /* Music starts every visit with an empty zone group (music.js) */
+    if (name === 'music' && window._musicOnEnter) window._musicOnEnter();
   }
 
   /* Dev console helper: nav.go('music') */

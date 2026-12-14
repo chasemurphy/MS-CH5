@@ -187,6 +187,7 @@
            Active zone name:   s395
            Active source name: s396
            Zone group toggle:  d341–d372   (pulse; fb = checked)
+           Clear group:        d373        (pulse on every Music page entry; first pick = anchor)
            Anchor zone fb:     d501–d532   (fb only — brass bar; panel no longer pulses)
            Zone names:         s401–s432
            Zone source names:  s341–s372   (per-zone active source — drawer subtext)
@@ -635,6 +636,15 @@
 
         <!-- Main: Now Playing card + Sources grid -->
         <div class="music-main">
+          <!-- No-zone prompt — only before the first pick (#page-music.no-zone).
+               Every Music page entry clears the group (d373). -->
+          <div class="music-no-zone">
+            <div class="music-no-zone-icon"><i class="fas fa-music"></i></div>
+            <div class="music-no-zone-title">Choose a zone</div>
+            <div class="music-no-zone-text">Check one or more zones to play music.</div>
+            <!-- Phone only — e.g. after Done with nothing picked -->
+            <button id="music-no-zone-btn" class="music-no-zone-btn" type="button"><i class="fas fa-bars"></i><span>Choose Zones</span></button>
+          </div>
 
           <!-- Now Playing card -->
           <div class="music-now-playing">

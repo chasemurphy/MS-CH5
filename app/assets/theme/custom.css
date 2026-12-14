@@ -2279,6 +2279,80 @@ html[data-theme="dark"] .room-pill {
   letter-spacing: 0.02em;
 }
 
+/* --- Before the first pick ---
+   Every Music page entry clears the group (d373). Until a zone is checked a
+   prompt card replaces Now Playing + transport, and sources, volume and power
+   are greyed out and ignore taps — the crosspoint still sits on the last
+   anchor, so they would otherwise reach a room that isn't checked. */
+.music-no-zone {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 26px 20px 22px;
+  border-radius: 16px;
+  background: var(--surface-secondary);
+  border: 1px dashed rgba(var(--accent-rgb), 0.55);
+  flex-shrink: 0;
+}
+#page-music.no-zone .music-no-zone { display: flex; }
+.music-no-zone-icon {
+  width: 48px;
+  height: 48px;
+  margin-bottom: 6px;
+  border-radius: 99px;
+  background: var(--accent-dim);
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.2rem;
+}
+.music-no-zone-title {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: 0.005em;
+}
+.music-no-zone-text {
+  font-size: 0.88rem;
+  color: var(--text-muted);
+}
+.music-no-zone-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  margin-top: 10px;
+  padding: 0 20px;
+  border: none;
+  border-radius: 99px;
+  background: var(--accent);
+  color: #1A1715;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.music-no-zone-btn:active { background: var(--accent-pressed); }
+
+#page-music.no-zone .music-now-playing,
+#page-music.no-zone .music-transport-row { display: none !important; }
+#page-music.no-zone .music-sources-grid,
+#page-music.no-zone .music-power-compact,
+#page-music.no-zone #music-vol-sub,
+#page-music.no-zone .music-vol-panel-body {
+  opacity: 0.35;
+  filter: grayscale(1);
+  pointer-events: none;
+}
+
 /* --- Content row: main + right vol panel (TSW) --- */
 .music-content-row {
   flex: 1;
@@ -2734,6 +2808,10 @@ html[data-theme="dark"] .music-bottom-bar .bar-btn { background: #0C0B0A; }
   #page-music .drawer-room-icon { width: 8px; height: 8px; }
   #page-music .drawer-room-check { width: 26px; height: 26px; font-size: 13px; }
   .music-drawer-done { display: none; }   /* sidebar is permanent */
+  .music-no-zone-btn { display: none; }   /* zone list is already on screen */
+  .music-no-zone { padding: 40px 24px 36px; border-radius: 20px; }
+  .music-no-zone-title { font-size: 1.9rem; }
+  .music-no-zone-text { font-size: 1rem; }
 
   /* +N reads as part of the title on TSW, not a pill */
   #header-title .hdr-name.has-badge { max-width: calc(100% - 2.2em); }

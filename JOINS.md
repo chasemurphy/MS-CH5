@@ -199,14 +199,15 @@ If neither `d975` nor `d976` is high, the setpoint card is hidden (e.g. Off mode
 
 ## Music Page
 
-32 zones, 80 sources, one shared set of controls. Zones are **grouped**: the panel checks zones into a group, and the SIMPL+ module `simpl/MS Music Group v1.0.usp` routes every source press and Power Off to all of them. The crosspoint follows one **anchor** zone (the one checked first) for Now Playing, source feedback and volume. Design and step-by-step wiring: `Progress/music-grouping-plan.md`.
+32 zones, 80 sources, one shared set of controls. Zones are **grouped**: the panel checks zones into a group, and the SIMPL+ module `simpl/MS Music Group v1.0.usp` routes every source press and Power Off to all of them. The crosspoint follows one **anchor** zone (the one checked first) for Now Playing, source feedback and volume. Every time the panel enters the Music page it pulses `d373`, which clears the group, so the first zone picked becomes the anchor. Design and step-by-step wiring: `Progress/music-grouping-plan.md`.
 
 ### Zones (32) — Zone N = 1…32
 
 | Type | # | Dir | Purpose |
 |------|----|-----|---------|
 | b | 341–372 | ↔ | Group toggle (pulse) + in-group fb (checkmark) → module `Zone_Toggle[N]` / `Zone_In_Group[N]` |
-| b | 501–532 | ← | Anchor fb (brass bar) ← module `Zone_Is_Anchor[N]`. The panel no longer pulses these |
+| b | 373 | → | Music page entered (pulse, on every real page change into Music) → module `Clear_Group` |
+| b | 501–532 | ← | Anchor fb (brass bar) ← module `Zone_Is_Anchor[N]`. The panel no longer pulses these. All low while the group is empty |
 | s | 401–432 | ← | Zone name (empty = row hidden) |
 | s | 341–372 | ← | Zone's current source name (drawer subtext; empty = "— off —") |
 | b | 581–612 | ← | Zone-on fb (drawer dot) |
@@ -253,12 +254,12 @@ If neither `d975` nor `d976` is high, the setpoint card is hidden (e.g. Off mode
 | `Zone_Toggle[1–32]` / `Zone_In_Group[1–32]` | Panel d341–d372 press / fb |
 | `Source_Press[1–80]` | Panel d401–d480 press (take these **off** the crosspoint; keep the fb on it) |
 | `Power_Off` | Panel d400 press (off the crosspoint; fb stays) |
-| `Zone_Is_Anchor[1–32]` | Wherever the old d501–d532 presses went (crosspoint select / interlock), plus d501–d532 fb |
+| `Clear_Group` | Panel d373 press (every Music page entry). Unchecks all zones; they keep playing |
+| `Zone_Is_Anchor[1–32]` | Wherever the old d501–d532 presses went (crosspoint select / interlock), plus d501–d532 fb. All low while the group is empty (the interlock stays on the last room; the panel greys out its controls until a pick) |
 | `Zone_Source[1–32]` | Zone N's matrix route analog (1–80 = source, 0 = off) |
 | `Zone_Route_Pulse[1–32]` | Zone N's "on" logic. Fires on every route, even to the same source |
 | `Zone_Off_Pulse[1–32]` | Zone N's off logic |
 | `Anchor_Zone`, `Group_Count` | Optional (debugger / other logic) |
-| `Default_Zone` (parameter) | The panel's home zone, 1–32. Checked at startup; the group is never empty |
 
 ---
 

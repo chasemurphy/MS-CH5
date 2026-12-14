@@ -7,6 +7,9 @@ System Name:  MS-CH5 Music
 Programmer:   Chase Murphy
 Comments:     Multi-zone music grouping for the MS-CH5 panel.
               One instance per panel IPID. Design + wiring: Progress/music-grouping-plan.md
+              v1.1: Clear_Group input (panel d373 on every Music page entry);
+                    Default_Zone parameter removed - the group starts empty.
+              Symbol name kept at v1.0 so it recompiles in place.
 */
 
 /*******************************************************************************************
@@ -18,39 +21,41 @@ Comments:     Multi-zone music grouping for the MS-CH5 panel.
 #DEFINE_CONSTANT MAX_SOURCES  80
 #DEFINE_CONSTANT PULSE_TIME   10   // hundredths of a second (0.1s)
 
-#DEFAULT_VOLATILE                  // group is not kept across a reboot (starts at Default_Zone)
+#DEFAULT_VOLATILE                  // group is not kept across a reboot (starts empty)
 #ENABLE_STACK_CHECKING
 
 #HELP_BEGIN
-MS Music Group v1.0
+MS Music Group v1.0 (rev 1.1)
 
 The panel picks which zones are in the group; this module remembers them and
 sends every source press to all of them. The crosspoint follows one "anchor"
 zone (the one that has been in the group longest) for Now Playing, volume and
-source feedback.
+source feedback. The panel clears the group every time it enters the Music
+page, so the first zone picked becomes the anchor.
 
 INPUTS
   Power_Off          Panel d400 press. Turns off every zone in the group.
   Zone_Toggle[1-32]  Panel d341-d372 press. Adds/removes zone N.
   Source_Press[1-80] Panel d401-d480 press. Routes source N to every zone in the group.
+  Clear_Group        Panel d373 press (sent on every Music page entry). Unchecks
+                     every zone; zones keep playing.
 
 OUTPUTS
   Zone_In_Group[1-32]   Checkmark feedback -> panel d341-d372.
-  Zone_Is_Anchor[1-32]  Exactly one high. Drives the crosspoint
+  Zone_Is_Anchor[1-32]  One high, or none while the group is empty. Drives the crosspoint
                         select where the old d501-d532 presses went, and the
                         d501-d532 feedback (brass bar).
   Zone_Route_Pulse[1-32] Pulses every time zone N is routed, even to the source it
                         already has. Use for zone-on logic (amp on, default volume).
   Zone_Off_Pulse[1-32]  Pulses when Power_Off covers zone N.
-  Anchor_Zone           1-32.
-  Group_Count           1-32.
+  Anchor_Zone           0 = none, 1-32.
+  Group_Count           0-32.
   Zone_Source[1-32]     1-80 = source, 0 = off. Wire to zone N's matrix route.
 
-PARAMETER
-  Default_Zone          1-32. Checked (and anchor) at startup, so the group is
-                        never empty. Set it to the panel's home zone.
-
-The last checked zone can't be unchecked - there is always an anchor.
+The group is empty at startup and after Clear_Group. The first zone toggled
+in becomes the anchor. After that, tapping can't uncheck the last zone - only
+Clear_Group empties the group. Source_Press and Power_Off do nothing while the
+group is empty.
 Unchecking a zone only stops it following the group; it keeps playing.
 Power_Off leaves the group as it is.
 #HELP_END
@@ -63,6 +68,8 @@ DIGITAL_INPUT  _SKIP_;
 DIGITAL_INPUT  Zone_Toggle[MAX_ZONES];
 DIGITAL_INPUT  _SKIP_;
 DIGITAL_INPUT  Source_Press[MAX_SOURCES];
+DIGITAL_INPUT  _SKIP_;
+DIGITAL_INPUT  Clear_Group;        // last, so the inputs above keep their positions
 
 DIGITAL_OUTPUT Zone_In_Group[MAX_ZONES];
 DIGITAL_OUTPUT _SKIP_;
@@ -78,25 +85,12 @@ ANALOG_OUTPUT  _SKIP_;
 ANALOG_OUTPUT  Zone_Source[MAX_ZONES];
 
 /*******************************************************************************************
-  Parameters
-*******************************************************************************************/
-INTEGER_PARAMETER Default_Zone;
-
-#BEGIN_PARAMETER_PROPERTIES Default_Zone
-    propValidUnits = unitDecimal;
-    propDefaultUnit = unitDecimal;
-    propBounds = 1d , 32d;
-    propDefaultValue = 1d;
-    propShortDescription = "Zone checked at startup (1-32)";
-#END_PARAMETER_PROPERTIES
-
-/*******************************************************************************************
   Globals
 *******************************************************************************************/
 INTEGER      InGroup[MAX_ZONES];   // 1 = zone N is in the group
 LONG_INTEGER JoinSeq[MAX_ZONES];   // when zone N joined; lower = older, 0 = not in group
 LONG_INTEGER NextSeq;
-INTEGER      CurrentAnchor;        // 0 = none (only before Main runs)
+INTEGER      CurrentAnchor;        // 0 = none (group empty)
 
 /*******************************************************************************************
   Functions
@@ -212,6 +206,20 @@ PUSH Source_Press
     }
 }
 
+PUSH Clear_Group
+{
+    INTEGER z;
+
+    FOR (z = 1 TO MAX_ZONES)
+    {
+        InGroup[z] = 0;
+        JoinSeq[z] = 0;
+        Zone_In_Group[z] = 0;
+    }
+
+    UpdateAnchor();   // no members -> every Zone_Is_Anchor low, Anchor_Zone 0
+}
+
 PUSH Power_Off
 {
     INTEGER z;
@@ -235,14 +243,5 @@ FUNCTION Main()
 
     NextSeq = 0;
     CurrentAnchor = 0;
-
-    IF ((Default_Zone >= 1) && (Default_Zone <= MAX_ZONES))
-    {
-        AddZone(Default_Zone);
-    }
-    ELSE
-    {
-        AddZone(1);
-    }
-    UpdateAnchor();
+    UpdateAnchor();   // starts empty: Anchor_Zone 0, Group_Count 0
 }

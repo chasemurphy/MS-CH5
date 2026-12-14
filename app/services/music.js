@@ -10,6 +10,7 @@
      Active zone name      s395
      Active source name    s396
      Zone group toggle(32) d341–d372    (pulse; fb = checked)
+     Clear group           d373         (pulse on every Music page entry → module Clear_Group)
      Anchor zone fb (32)   d501–d532    (fb only — panel no longer pulses)
      Zone names (32)       s401–s432
      Zone source names(32) s341–s372    (per-zone active source — drawer subtext)
@@ -43,10 +44,10 @@
   var currentRoomName = '';
   var currentSourceName = '';
 
-  /* Header: "<anchor> +N" (N = other checked zones). The group is never
-     empty (module keeps the last zone checked). The anchor row's own name
-     is used over s395 — it arrives with the module's feedback, while s395
-     trails behind the crosspoint switch. */
+  /* Header: "<anchor> +N" (N = other checked zones), or "Music" before the
+     first pick. The anchor row's own name is used over s395 — it arrives
+     with the module's feedback, while s395 trails behind the crosspoint
+     switch (and still names the last anchor while the group is empty). */
   function updateMusicHeader() {
     var page = document.getElementById('page-music');
     if (!page || !page.classList.contains('active')) return;
@@ -54,6 +55,10 @@
     if (!titleEl) return;
 
     var count = groupCount();
+    if (count === 0) {
+      titleEl.textContent = 'Music';
+      return;
+    }
     titleEl.textContent = '';
 
     var anchor = document.querySelector('#music-room-list .drawer-room.selected .drawer-room-name');
@@ -77,6 +82,13 @@
     return document.querySelectorAll('#music-room-list .drawer-room.in-group').length;
   }
 
+  /* Nothing checked → .no-zone: prompt card, controls greyed out (CSS) */
+  function refreshGroupState() {
+    var page = document.getElementById('page-music');
+    if (page) page.classList.toggle('no-zone', groupCount() === 0);
+    updateMusicHeader();
+  }
+
   window._musicGetTitle = updateMusicHeader;
 
   /* ---- Drawer ---- */
@@ -93,6 +105,21 @@
   window._musicToggleRooms = function () {
     if (document.getElementById('music-room-drawer').classList.contains('open')) closeRoomDrawer();
     else openRoomDrawer();
+  };
+
+  /* Every visit starts with an empty group (d373 → module Clear_Group), so
+     the first zone tapped becomes the anchor. navigation.js calls this only
+     on a real page change. Rows are cleared here first so the old group
+     doesn't flash while SIMPL's feedback catches up. The phone opens the zone
+     list straight away; the TSW sidebar is always on screen. */
+  var CLEAR_GROUP_JOIN = '373';
+  window._musicOnEnter = function () {
+    var rows = document.querySelectorAll('#music-room-list .drawer-room');
+    for (var i = 0; i < rows.length; i++) rows[i].classList.remove('in-group', 'selected');
+    CrComLib.publishEvent('b', CLEAR_GROUP_JOIN, true);
+    CrComLib.publishEvent('b', CLEAR_GROUP_JOIN, false);
+    refreshGroupState();
+    if (window.innerWidth < 900) openRoomDrawer();
   };
 
   /* ---- Media panel: fills .music-main; opened by tapping Now Playing ---- */
@@ -182,7 +209,7 @@
         /* group feedback drives the checkmark */
         CrComLib.subscribeState('b', groupJoin, function (val) {
           room.classList.toggle('in-group', val === true || val === 'true');
-          updateMusicHeader();
+          refreshGroupState();
         });
 
         /* anchor feedback (d501–d532) drives the brass left-bar */
@@ -612,9 +639,11 @@
     var gvolClose   = document.getElementById('music-gvol-close');
     var gvolOverlay = document.getElementById('music-gvol-overlay');
     var drawerDone  = document.getElementById('music-drawer-done');
+    var noZoneBtn   = document.getElementById('music-no-zone-btn');
 
     if (roomToggle)  roomToggle.addEventListener('click', openRoomDrawer);
     if (drawerDone)  drawerDone.addEventListener('click', closeRoomDrawer);
+    if (noZoneBtn)   noZoneBtn.addEventListener('click', openRoomDrawer);
     if (mediaToggle) mediaToggle.addEventListener('click', toggleMediaPanel);
     if (mediaClose)  mediaClose.addEventListener('click', function () { setMediaPanelOpen(false); });
     if (nowPlaying)  nowPlaying.addEventListener('click', function () { setMediaPanelOpen(true); });
@@ -634,5 +663,6 @@
     initNowPlaying();
     initTransportFeedback();
     initGlobalVolume();
+    refreshGroupState(); /* empty until SIMPL reports a group */
   });
 })();

@@ -1,7 +1,7 @@
 # Music Zone Grouping — Plan
 
-**Status:** Approved 2026-10-13 (decisions A–C resolved below; A revised the same day)
-**Rollback point:** git tag `pre-music-grouping` (commit `19b619d`), plus a saved copy of the current `.smw` (see Rollback below)
+**Status:** Approved 2026-10-13 (decisions A–C resolved below; A revised the same day). **Revision 2 (2026-12-11):** the group clears every time the Music page is entered. See the end of this file.
+**Rollback points:** git tag `pre-music-grouping` (commit `19b619d`, before grouping) and `music-grouping-v1` (commit `dfa0244`, grouping before Revision 2), plus saved copies of the `.smw` (see Rollback below)
 **Approach:** Option 2. The panel chooses which zones are in the group. A SIMPL+ module (`MS Music Group`) remembers the group and sends each source press to every zone in it.
 
 ---
@@ -10,8 +10,8 @@
 
 Using the example: Kitchen first, then Patio, Den, Office and Gym.
 
-1. Tap the menu button. The zone list slides out. The panel's home zone (the module's `Default_Zone`) is already checked.
-2. Say Kitchen is the home zone. It has a checkmark and the brass bar. Kitchen is the **anchor**: the crosspoint connects to it, so the page shows Kitchen's Now Playing, volume and source.
+1. Go to the Music page. The group is cleared (`d373`). On the phone the zone list opens by itself; on the TSW it's the permanent sidebar. Nothing is checked, the header reads "Music", and a "Choose a zone" prompt replaces Now Playing while sources, volume and Power Off are greyed out.
+2. Tap **Kitchen**. It gets a checkmark and the brass bar. Kitchen is the **anchor**: the crosspoint connects to it, so the page shows Kitchen's Now Playing, volume and source.
 3. Tap Patio, Den, Office, Gym. Each one gets a checkmark. The brass bar stays on Kitchen, and the header reads **"Kitchen +4"**.
 4. Tap **Done**. The list closes. Nothing is routed yet.
 5. Tap **Source 1**. All five zones switch to Source 1 at once.
@@ -19,7 +19,7 @@ Using the example: Kitchen first, then Patio, Den, Office and Gym.
 7. **Power Off** turns off all five. They stay checked, so tapping a source brings them all back.
 8. Uncheck **Den**. Den keeps playing what it has, but it no longer follows the group.
 9. Uncheck **Kitchen** (the anchor). The brass bar and the crosspoint move to the next-oldest zone, Patio. Kitchen keeps playing.
-10. Try to uncheck the last checked zone. Nothing happens: there's always one zone checked, like every other page. To switch to a single different room, check the new one, then uncheck the old one.
+10. Try to uncheck the last checked zone. Nothing happens. To start over with a different anchor, leave the Music page and come back: the group clears and the next zone you tap is the anchor.
 
 On the TSW-1080 the zone list is a permanent sidebar. Checking works the same way, and there's no Done button.
 
@@ -54,27 +54,27 @@ One instance per panel IPID, so each panel has its own group.
 DIGITAL_INPUT   Zone_Toggle[32]       // panel d341–d372 press
 DIGITAL_INPUT   Source_Press[80]      // panel d401–d480 press
 DIGITAL_INPUT   Power_Off             // panel d400 press
+DIGITAL_INPUT   Clear_Group           // panel d373 press (every Music page entry) — declared last
 
 DIGITAL_OUTPUT  Zone_In_Group[32]     // → panel d341–d372 fb (checkmark)
 DIGITAL_OUTPUT  Zone_Is_Anchor[32]    // → crosspoint select + panel d501–d532 fb (brass bar); one high at a time
-ANALOG_OUTPUT   Anchor_Zone           // 1–32 (for debugger / other logic)
-ANALOG_OUTPUT   Group_Count           // 1–32
+ANALOG_OUTPUT   Anchor_Zone           // 0 = none, 1–32 (for debugger / other logic)
+ANALOG_OUTPUT   Group_Count           // 0–32
 
 ANALOG_OUTPUT   Zone_Source[32]       // → zone N's analog route: 1–80 = source, 0 = off
 DIGITAL_OUTPUT  Zone_Route_Pulse[32]  // pulses each time zone N is routed, even to the source it already has
 DIGITAL_OUTPUT  Zone_Off_Pulse[32]    // pulses when Power Off covers zone N
-
-INTEGER_PARAMETER Default_Zone        // 1–32: checked (and anchor) at startup. Set per panel to its home zone
 ```
 
 ### Logic
 - **Toggle zone N:**
   - Not in the group: add it and record the order it joined.
-  - In the group: remove it, unless it's the last one. The last zone stays checked (decision A).
-- **Anchor** = the zone that's been in the group longest. It's recalculated on every add or remove. `Zone_Is_Anchor[]` is like an interlock, with exactly one output high.
+  - In the group: remove it, unless it's the last one. The last zone stays checked (decision A); only `Clear_Group` empties the group.
+- **Clear_Group:** uncheck every zone. All `Zone_Is_Anchor` go low, `Anchor_Zone` and `Group_Count` go to 0. Zones keep playing.
+- **Anchor** = the zone that's been in the group longest. It's recalculated on every add or remove. `Zone_Is_Anchor[]` is like an interlock: one output high, or none while the group is empty.
 - **Source_Press[s]:** for each zone in the group, set `Zone_Source[N] = s`, then pulse `Zone_Route_Pulse[N]`.
 - **Power_Off press:** for each zone in the group, set `Zone_Source[N] = 0`, then pulse `Zone_Off_Pulse[N]`. The group stays as it is.
-- The group isn't saved. After a processor reboot it starts as just `Default_Zone`.
+- The group isn't saved. It starts empty after a processor reboot.
 
 **Why `Zone_Route_Pulse` exists:** if Patio was on source 3 and got turned off from a keypad, re-sending analog 3 may not show up as a change. The pulse fires on every route. Use it for any "turn the zone on" logic, such as amp power or default volume.
 
@@ -84,8 +84,8 @@ INTEGER_PARAMETER Default_Zone        // 1–32: checked (and anchor) at startup
 
 **Save a copy of the current program first** (File → Save As → `..._pre-grouping.smw`).
 
-1. **Add the module.** Put `MS Music Group v1.0.usp` in the program folder, then drop one instance into the panel's music logic. Set its `Default_Zone` parameter to the panel's home zone (1–32).
-2. **Group toggles:** wire the panel's `d341`–`d372` press signals to `Zone_Toggle[1..32]`, and `Zone_In_Group[1..32]` back to `d341`–`d372` feedback.
+1. **Add the module.** Put `MS Music Group v1.0.usp` in the program folder, then drop one instance into the panel's music logic.
+2. **Group toggles:** wire the panel's `d341`–`d372` press signals to `Zone_Toggle[1..32]`, and `Zone_In_Group[1..32]` back to `d341`–`d372` feedback. Wire the panel's `d373` press to `Clear_Group`.
 3. **Anchor replaces zone select:** wherever the panel's `d501`–`d532` press signals go today (the interlock or the crosspoint select inputs), wire `Zone_Is_Anchor[1..32]` there instead. Each one goes high when its zone becomes anchor, which looks just like the old press.
    - Wire `Zone_Is_Anchor[1..32]` to the `d501`–`d532` feedback too, unless the crosspoint's own "connected" feedback already drives them.
 4. **Source presses leave the crosspoint:**
@@ -122,14 +122,29 @@ Source buttons, Power Off, transport and volume need **no panel changes**. Only 
 3. Load the new SIMPL program and the new `.ch5z` **together**. A new panel with old SIMPL (or the reverse) won't match.
 
 ## Decisions (resolved 2026-10-13)
-- **A. The group is never empty**, like every other page. The last checked zone can't be unchecked, and after a reboot the module starts with `Default_Zone` checked. (An empty group with a "No zone selected" screen was built first, then dropped the same day.)
+- **A. The group is never empty**, like every other page. The last checked zone can't be unchecked, and after a reboot the module starts with `Default_Zone` checked. (An empty group with a "No zone selected" screen was built first, then dropped the same day.) *Superseded by Revision 2: the group is now empty on every Music page entry until the first pick, and `Default_Zone` is gone.*
 - **B. Header** `"Kitchen +4"` on TSW. On iPhone, `Kitchen` plus a small `+4` pill badge.
-- **C.** The group survives Power Off and page changes, but not a processor reboot (it resets to `Default_Zone`).
+- **C.** The group survives Power Off, but not a processor reboot. *Revision 2: it no longer survives page changes either; every Music page entry clears it.*
 
 ## Rollback
-- **Panel:** `git checkout pre-music-grouping`, then rebuild (or `git revert` the grouping commits on `main`).
+- **Panel:** `git checkout music-grouping-v1` (grouping without Revision 2) or `pre-music-grouping` (before grouping), then rebuild. Or `git revert` the commits on `main`.
 - **SIMPL:** the `..._pre-grouping.smw` you saved in step 0. **The git tag doesn't cover the SIMPL program.**
 
 ## What I can't verify from here
 - I can't compile the SIMPL+ module (no SIMPL Windows on this Mac). Expect to send me any compile errors.
 - I can't test against the processor. In the browser preview I can only check layout and taps, using the dev shim.
+
+---
+
+## Revision 2 (2026-12-11): clear the group on every Music page entry
+
+**Problem:** the group persisted. A new user opening the app (or anyone coming back to Music) found the old anchor still checked, and because the last zone can't be unchecked, changing the anchor took many taps.
+
+**Change:** every time the panel enters the Music page, the group is cleared and the first zone tapped becomes the anchor.
+- **Panel:** `navigation.js` calls `window._musicOnEnter()` on a real page change into Music (re-sending d5 while already on Music does nothing). It clears the rows locally, pulses **d373**, and on the phone opens the zone list. Until the first pick, `#page-music.no-zone` shows a "Choose a zone" prompt (with a Choose Zones button on the phone) and greys out sources, volume and Power Off; the header reads "Music".
+- **Why the panel sends it:** SIMPL drives page changes with d5, but a phone that connects while d5 is already high lands on Music with no new rising edge in SIMPL.
+- **Module (rev 1.1, same file and symbol name):** new `Clear_Group` input, declared after `Source_Press[80]` so existing inputs keep their positions. `Default_Zone` removed; the group starts empty. Taps still can't uncheck the last zone.
+- **SIMPL:** recompile the module, then wire panel `d373` press → `Clear_Group`. The `Default_Zone` parameter disappears on recompile.
+- **While the group is empty** the interlock stays on the last anchor (no new rising edge). That's fine because the panel greys out the controls until a pick.
+- **Shared IPIDs:** `Clear_Group` is per panel IPID. If several phones share one IPID, one person entering Music clears the group for anyone else on that IPID's Music page at that moment.
+- **SIMPL Debugger check:** `Zone_Toggle[2]`, then `[3]` → anchor 2; `Clear_Group` → every output low, `Group_Count` 0; `Zone_Toggle[5]` → anchor 5.
